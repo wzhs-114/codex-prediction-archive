@@ -22,12 +22,28 @@ try {
     if ($LASTEXITCODE -ne 0) {throw 'Build failed.'}
     $app = Join-Path $out 'app'
     [void][IO.Directory]::CreateDirectory((Join-Path $app 'dist'))
-    & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /r:System.Management.dll /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll "/win32icon:$icon" "/out:$out\Codex Predictions.exe" windows\Launcher.cs
+    & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /r:System.Management.dll /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll "/win32icon:$icon" "/out:$out\Codex Predictions.exe" windows\Launcher.cs windows\DesktopIntegration.cs
     if ($LASTEXITCODE -ne 0) {throw 'Launcher build failed.'}
     Copy-Item -LiteralPath $Runtime -Destination (Join-Path $app 'node.exe')
     Copy-Item -LiteralPath $NodeLicense -Destination (Join-Path $app 'NODE-LICENSE.txt')
     Copy-Item -LiteralPath 'archive.mjs','preview.mjs','companion.mjs','attach.mjs' -Destination $app
     Copy-Item -LiteralPath 'dist/archive.js' -Destination (Join-Path $app 'dist')
     Copy-Item -LiteralPath 'LICENSE','windows/START.md' -Destination $out
+    $fw = Split-Path -Parent $compiler
+    $version = (Get-Content -Raw -LiteralPath 'package.json' | ConvertFrom-Json).version
+    $payload = Join-Path $out 'payload.txt'
+    $rows = @($version) + @(Get-ChildItem -LiteralPath $out -File -Recurse | ForEach-Object {
+        (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash + ' ' + $_.FullName.Substring($out.TrimEnd('\').Length+1)
+    })
+    [IO.File]::WriteAllLines($payload,[string[]]$rows,[Text.UTF8Encoding]::new($false))
+    try {
+        & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /main:Setup `
+            /r:System.Management.dll /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Xaml.dll `
+            "/r:$fw\WPF\WindowsBase.dll" "/r:$fw\WPF\PresentationCore.dll" "/r:$fw\WPF\PresentationFramework.dll" `
+            "/win32icon:$icon" /win32manifest:windows\setup.manifest "/resource:$payload,Payload" `
+            "/resource:$icon,SetupLogo" /resource:windows\Setup.xaml,SetupLayout "/out:$out\Codex Predictions Setup.exe" `
+            windows\Launcher.cs windows\DesktopIntegration.cs windows\Installer.cs windows\ReleaseCheck.cs windows\Setup.cs
+        if ($LASTEXITCODE -ne 0) {throw 'Setup build failed.'}
+    } finally { Remove-Item -LiteralPath $payload -Force }
     Write-Output "Built $out"
 } finally { Pop-Location }

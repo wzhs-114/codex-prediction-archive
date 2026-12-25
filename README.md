@@ -12,16 +12,22 @@ Ever started typing a follow-up before Codex finished? The suggestion can disapp
 
 ## Start on Windows
 
-**v0.3.0 · Windows x64 · Microsoft Store package `26.1218.6710.0` only.** The supported desktop build is `26.1218.51550` (48034). This tool depends on private desktop interfaces. An app update may require a new compatible build.
+**v0.4.0 · Windows x64 · Microsoft Store package `26.1218.6710.0` only.** The supported desktop build is `26.1218.51550` (48034). This tool depends on private desktop interfaces. An app update may require a new compatible build.
 
 > [!IMPORTANT]
 > Use a trusted computer. The launcher opens a random debugging port on `127.0.0.1`. Other programs on the same computer could use it to control the window. Fully quit Codex to close the port, even if the panel failed to load. Local history starts **on for 30 days** for a new user and stores prediction text **unencrypted**.
 
-1. Get the [Windows ZIP with the speech bubble icon](https://github.com/wzhs-114/codex-prediction-archive/releases/download/v0.3.0/Codex-Prediction-Archive-v0.3.0-windows-x64-icon.zip). Extract the whole ZIP. Leave the `app` folder next to the EXE. The runtime is included.
+1. Get the Windows x64 ZIP from [Releases](https://github.com/wzhs-114/codex-prediction-archive/releases). Check the version on the release page. Versions before v0.4.0 are portable only. Extract the whole ZIP, keeping the included `app` folder beside the EXEs.
 2. Save your work and fully quit Codex, including the tray icon. Double-click **`Codex Predictions.exe`**. It starts the official desktop using your normal profile. It leaves existing windows alone.
 3. Open a local chat with [composer predictions](https://help.openai.com/en/articles/20001601-composer-predictions) enabled. Type your next thought while Codex is replying. When **Ready** appears, click **Prediction**. Your draft stays in the editor.
 
-Use this launcher whenever you want the panel after a full quit. To return to stock, quit completely and start from the original icon. No theme, hooks, shortcut changes or edits to installed Codex files are required. The launcher is unsigned. See [START](windows/START.md) for troubleshooting and removal.
+Use this launcher whenever you want the panel after a full quit. To return to stock, quit completely and open Codex from the Start menu. The portable launcher leaves shortcuts and the official installation alone. Both EXEs are unsigned.
+
+### Optional Windows shortcuts and upgrades
+
+- **Codex Predictions Setup.exe** can add a separate desktop shortcut or back up and redirect an eligible Codex desktop shortcut you select. Uncheck it and apply to restore the original. Pinned apps and custom launchers stay as they are.
+- Managed shortcuts point to a fixed per-user installation. For an upgrade, fully quit Codex, extract the new full ZIP into a fresh folder and run its Setup. Review your existing choices and click **Upgrade**. Portable users can launch directly from the new folder. Both modes keep the same local history.
+- **Setup** also offers Windows sign-in and manual release checks. Only **Check for updates** contacts the GitHub API. Opening the release page is a separate click. Nothing is downloaded or installed automatically. See [START](windows/START.md) for sign-in conflicts, troubleshooting and removal.
 
 ## What you can do
 
@@ -65,16 +71,22 @@ Independent project, unaffiliated with OpenAI. Source available under **MIT + NO
 
 ### 在 Windows 上使用
 
-**v0.3.0 仅适配 Windows x64 微软商店包 `26.1218.6710.0`**，对应客户端 `26.1218.51550`、构建号 `48034`。工具依赖客户端内部接口，官方更新后可能需要等待适配。
+**v0.4.0 仅适配 Windows x64 微软商店包 `26.1218.6710.0`**，对应客户端 `26.1218.51550`、构建号 `48034`。工具依赖客户端内部接口，官方更新后可能需要等待适配。
 
 > [!IMPORTANT]
 > 请在可信电脑上使用。启动器会在 `127.0.0.1` 开启随机调试端口，其他本机程序也可能借此控制窗口。即使面板没有加载成功，也要完全退出 Codex 才能关闭端口。新身份默认开启本地记录，**预测原文以明文保存 30 天**。
 
-1. 下载[带对话气泡图标的 Windows 便携包](https://github.com/wzhs-114/codex-prediction-archive/releases/download/v0.3.0/Codex-Prediction-Archive-v0.3.0-windows-x64-icon.zip) 并完整解压。保留 EXE 旁边的 `app` 目录，运行时已包含在内。
+1. 从[发布页](https://github.com/wzhs-114/codex-prediction-archive/releases)下载 Windows x64 完整 ZIP，核对版本。v0.4.0 之前的版本只有便携入口。完整解压，保留 EXE 旁边的 `app` 目录，运行时已包含在内。
 2. 保存工作，完全退出 Codex，包括托盘里的实例。双击 **`Codex Predictions.exe`**。它会沿用原有配置打开官方客户端，遇到已经运行的窗口会停下。
 3. 在已启用[自动预测](https://help.openai.com/en/articles/20001601-composer-predictions)的本地对话中，趁回复还在进行，先写下一句话。出现「就绪」后，点击「本轮预测」即可查看，草稿留在原处。
 
-完全退出后，想使用面板就从这个 EXE 启动。想恢复原版就点原来的官方图标。无需安装主题或钩子，原有快捷方式和客户端文件均保持不变。启动器本身尚未签名。[启动排查与移除方法](windows/START.md)
+完全退出后，想使用面板就从这个 EXE 启动。想恢复原版可从开始菜单打开官方应用。便携启动保留原有快捷方式和客户端文件。两个 EXE 均未签名。
+
+### 可选的快捷方式与升级
+
+- **Codex Predictions Setup.exe** 可以创建独立桌面快捷方式，也可以备份并接管你选中的官方桌面快捷方式。取消勾选并应用即可恢复原件。任务栏固定项和自定义启动器保持原样。
+- 托管的快捷方式指向当前 Windows 用户的固定安装目录。升级时完全退出 Codex，把新版完整 ZIP 解压到新目录，打开里面的 Setup，核对沿用的选项后点「升级」。便携用户直接从新目录启动即可。两种方式沿用同一份本地历史。
+- 在 **Setup** 中可以开启登录自启，或手动检查更新。点击「检查更新」才会查询 GitHub，另点「打开发布页」才会跳转，不自动下载或安装。[启动说明](windows/START.md)提供自启冲突、异常处理和卸载方法。
 
 ### 面板怎么用
 

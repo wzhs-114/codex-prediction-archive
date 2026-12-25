@@ -10,7 +10,7 @@ $check = Start-Process -FilePath "$dest\Codex Predictions.exe" -ArgumentList '--
 $check.ExitCode
 ```
 
-Use a fresh destination and keep the folder intact. Only the browser bundle, companion modules, launcher, runtime, notices and [instructions](START.md) belong in the portable folder. Local history stays under the user profile. This build does not sign the launcher or create a public release.
+Use a fresh destination and keep the folder intact. The same package supports portable use, optional per-user setup and manual upgrades. The build embeds the file list, SHA-256 digests and version into Setup. These checks catch accidental edits or a mixed extraction. They do not authenticate a downloaded executable. Local history stays under the user profile. This build leaves both EXEs unsigned and creates no public release.
 
 ## Launcher icon
 
@@ -26,12 +26,10 @@ For a personal build, pass `-LauncherIcon` with the path to your own multi-size 
 npm test
 $env:CHROME_PATH = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
 npm run test:panel
-$csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-[void][IO.Directory]::CreateDirectory((Join-Path $PWD '.work'))
-& $csc /nologo /codepage:65001 /platform:x64 /r:System.Management.dll /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /main:LauncherTests /out:.work\launcher-tests.exe windows\Launcher.cs windows\LauncherTests.cs
-if ($LASTEXITCODE -ne 0) { throw 'Test build failed' }
-& .\.work\launcher-tests.exe
+.\windows\test-setup.ps1 -PackageFolder $dest
 ```
+
+The Windows tests use temporary shortcuts, fake desktop and startup folders and offscreen WPF rendering. If the supported package is present, the tests create a temporary AppsFolder link without activating its target. Use only a trusted local build with `-PackageFolder`. This loads the assembly, renders the real initial screen and installs its payload into a test directory. Omit the option for source-only checks. Add `-CheckPublicReleases` to opt into a live API check. Keep screenshots private as they can contain local paths.
 
 A real cold launch is a separate test. Save work, fully exit the desktop, and follow START.md. In a local thread start a draft during a reply. Check a naturally arriving prediction, preserve the draft and verify one history row. Fully quit, confirm port and companion exit, then launch from the original icon to verify the unmodified experience.
 
@@ -39,4 +37,6 @@ A real cold launch is a separate test. Save work, fully exit the desktop, and fo
 
 - [Electron](https://www.electronjs.org/docs/latest/api/command-line-switches) documents adding the debugging switch before app readiness. A session hook can start a companion later but cannot supply the missing switch to this running build.
 - [Windows activation](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-iapplicationactivationmanager-activateapplication) takes a packaged application ID and arguments. We keep the existing package identity and profile.
-- [Codex++](https://github.com/BigPizzaV3/CodexPlusPlus/blob/9598a2c556ce294cc99dffad436d474d67cc0650/README.md#L514) documents the need to relaunch a stock session. [Code-Codex](https://github.com/Rice-dog/code-codex/blob/14566a6520826b1cfcd1f0db57fa77d8f8d95401/README.md#L62-L67) documents optional desktop shortcut replacement. Our trial leaves shortcuts and Store registration untouched. These projects are references only.
+- [Codex++](https://github.com/BigPizzaV3/CodexPlusPlus/blob/9598a2c556ce294cc99dffad436d474d67cc0650/README.md#L514) describes restarting a stock session. [Code-Codex](https://github.com/Rice-dog/code-codex/tree/v0.7.53) informed the idea of optional shortcut replacement. This implementation uses [Windows shell links](https://learn.microsoft.com/en-us/windows/win32/shell/links), retains exact backup bytes and validates link ownership before changing them. It leaves the Store registration untouched.
+- The [current user's Startup folder](https://support.microsoft.com/en-us/windows/experience/startup-boot/configure-startup-applications-in-windows) contains the optional sign-in shortcut. Store registration and startup approval values are read-only hints. Their presence and representation can change. [Startup apps](https://learn.microsoft.com/en-us/windows/apps/develop/launch/launch-settings-app) remains the place to review Windows settings.
+- A manual check reads the first 30 [GitHub releases](https://docs.github.com/en/rest/releases/releases#list-releases), including previews with an uploaded Windows x64 ZIP. The helper uses [.NET Framework 4.8 network defaults](https://learn.microsoft.com/en-us/dotnet/framework/network-programming/tls) for system TLS negotiation. The link is built from the fixed repository and a validated numeric tag.

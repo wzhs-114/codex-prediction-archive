@@ -1,0 +1,122 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      Background="#F5F7FA" TextElement.FontFamily="Segoe UI, Microsoft YaHei UI"
+      TextElement.FontSize="14" TextElement.Foreground="#17263B" UseLayoutRounding="True">
+  <Grid.Resources>
+    <Style TargetType="Button">
+      <Setter Property="Background" Value="#FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#D6DEE9"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="14,7"/>
+      <Setter Property="MinHeight" Value="34"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value><ControlTemplate TargetType="Button">
+          <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" CornerRadius="7">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="#2780D5"/></Trigger>
+            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Box" Property="Opacity" Value=".72"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Box" Property="Opacity" Value=".47"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="CheckBox">
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Padding" Value="8,0,0,0"/>
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style x:Key="Note" TargetType="TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Foreground" Value="#4A5D74"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="LineHeight" Value="20"/>
+    </Style>
+    <Style x:Key="Detail" TargetType="TextBlock" BasedOn="{StaticResource Note}">
+      <Setter Property="Margin" Value="25,4,0,0"/>
+    </Style>
+    <Style x:Key="Link" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="Foreground" Value="#075DB3"/>
+      <Setter Property="Padding" Value="7,4"/>
+      <Setter Property="MinHeight" Value="28"/>
+    </Style>
+  </Grid.Resources>
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <Border Background="White" BorderBrush="#DFE5ED" BorderThickness="0,0,0,1" Padding="26,16">
+    <DockPanel LastChildFill="True">
+      <Button x:Name="Language" DockPanel.Dock="Right" Margin="8,0,0,0" MinWidth="76"/>
+      <Button x:Name="Check" DockPanel.Dock="Right" MinWidth="144"/>
+      <Image x:Name="Logo" DockPanel.Dock="Left" Width="38" Height="38" Margin="0,0,12,0"/>
+      <StackPanel VerticalAlignment="Center">
+        <TextBlock FontSize="16" FontWeight="SemiBold" Text="Codex Predictions"/>
+        <TextBlock x:Name="Build" FontSize="12" Foreground="#546780"/>
+      </StackPanel>
+    </DockPanel>
+  </Border>
+  <ScrollViewer x:Name="Scroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="28,19,28,18">
+      <Border x:Name="NewsBox" Background="#E4F1FF" Height="58" CornerRadius="8" Padding="12,7" Margin="0,0,0,12">
+        <DockPanel>
+          <Button x:Name="View" DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center"/>
+          <TextBlock x:Name="News" VerticalAlignment="Center" Style="{StaticResource Note}" TextTrimming="CharacterEllipsis" MaxHeight="42"/>
+        </DockPanel>
+      </Border>
+      <TextBlock x:Name="Heading" FontWeight="SemiBold" FontSize="24"/>
+      <TextBlock x:Name="Intro" Style="{StaticResource Note}" Margin="0,5,0,15"/>
+      <Border x:Name="Options" Background="White" CornerRadius="11" BorderBrush="#DDE4ED" BorderThickness="1">
+        <StackPanel>
+          <StackPanel Margin="19,15">
+            <CheckBox x:Name="Desktop"/>
+            <TextBlock x:Name="DesktopHint" Style="{StaticResource Detail}"/>
+          </StackPanel>
+          <Border Height="1" Background="#E8ECF2" Margin="19,0"/>
+          <StackPanel Margin="19,15">
+            <CheckBox x:Name="Redirect"/>
+            <TextBlock x:Name="RedirectHint" Style="{StaticResource Detail}"/>
+            <StackPanel x:Name="Candidates" Margin="25,0,0,0"/>
+          </StackPanel>
+          <Border Height="1" Background="#E8ECF2" Margin="19,0"/>
+          <StackPanel Margin="19,15">
+            <CheckBox x:Name="Login"/>
+            <TextBlock x:Name="LoginHint" Style="{StaticResource Detail}"/>
+            <Border x:Name="Conflict" Margin="25,9,0,0" CornerRadius="6" Background="#FFF3D9" Padding="12,9" Visibility="Collapsed">
+              <StackPanel>
+                <TextBlock x:Name="Warning" Style="{StaticResource Note}" Foreground="#774301"/>
+                <WrapPanel Margin="-6,3,0,0">
+                  <Button x:Name="StartupApps" Style="{StaticResource Link}"/>
+                  <Button x:Name="Rescan" Style="{StaticResource Link}"/>
+                </WrapPanel>
+                <CheckBox x:Name="Confirmed" Margin="0,5,0,3" FontSize="13" FontWeight="Normal"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+      <DockPanel Margin="0,8,0,3" MinHeight="28">
+        <Button x:Name="Folder" DockPanel.Dock="Right" Style="{StaticResource Link}"/>
+        <TextBlock x:Name="Location" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="13"/>
+      </DockPanel>
+      <Border Background="#E9EEF5" CornerRadius="6" Padding="11,9">
+        <TextBlock x:Name="Destination" Foreground="#34465E" FontSize="12.5" TextWrapping="Wrap"/>
+      </Border>
+      <TextBlock x:Name="Privacy" Style="{StaticResource Note}" Margin="1,10,0,0"/>
+    </StackPanel>
+  </ScrollViewer>
+  <Border Grid.Row="2" BorderBrush="#DAE1EC" BorderThickness="0,1,0,0" Background="White" Padding="24,12">
+    <StackPanel>
+      <TextBlock x:Name="Status" Style="{StaticResource Note}" FontSize="13" Visibility="Collapsed" Margin="3,0,3,10" MaxHeight="84"/>
+      <DockPanel>
+        <Button x:Name="Apply" DockPanel.Dock="Right" Background="#1664CF" BorderBrush="#145FCC" Foreground="White" FontWeight="SemiBold" MinWidth="136" MinHeight="38"/>
+        <Button x:Name="Cancel" DockPanel.Dock="Right" Margin="0,0,10,0" MinWidth="88"/>
+        <Button x:Name="Remove" Style="{StaticResource Link}" HorizontalAlignment="Left" Foreground="#A43333"/>
+      </DockPanel>
+    </StackPanel>
+  </Border>
+</Grid>

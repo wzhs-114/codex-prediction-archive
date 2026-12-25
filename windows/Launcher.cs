@@ -16,7 +16,7 @@ using System.Windows.Forms;
 using System.Collections.Generic;
 
 internal static class Launcher {
-    const string Family = "OpenAI.Codex_2p2nqsd0c76g0";
+    internal const string Family = "OpenAI.Codex_2p2nqsd0c76g0";
     const string FullName = "OpenAI.Codex_26.1218.6710.0_x64__2p2nqsd0c76g0";
     static readonly string Folder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app");
     static readonly string Node = Path.Combine(Folder, "node.exe");
@@ -35,7 +35,7 @@ internal static class Launcher {
             [MarshalAs(UnmanagedType.LPWStr)] string args, uint options, out int pid);
     }
 
-    static string DesktopPath() {
+    internal static string DesktopPath() {
         var path = new StringBuilder(4096);
         uint length = (uint)path.Capacity;
         if (GetPackagePathByFullName(FullName, ref length, path) != 0) return null;
@@ -205,7 +205,10 @@ internal static class Launcher {
     [STAThread]
     public static int Main(string[] args) {
         bool check = args.Length == 1 && args[0] == "--check";
-        if (!check && args.Length != 0) return 1;
+        bool login = args.Length == 1 && args[0] == "--login";
+        if (!check && !login && args.Length != 0) return 1;
+        // A later change to the official sign-in preference takes priority.
+        if (login && SignInStatus.OfficialEnabled()) return 9;
         int status;
         try {
             bool first;
@@ -215,7 +218,7 @@ internal static class Launcher {
                 finally { gate.ReleaseMutex(); }
             }
         } catch { status = 8; }
-        if (!check && status != 0)
+        if (!check && status != 0 && !(login && (status == 3 || status == 7)))
             MessageBox.Show(Message(status), "Codex Predictions (" + status + ")",
                             MessageBoxButtons.OK, MessageBoxIcon.Information);
         return status;

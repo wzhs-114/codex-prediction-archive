@@ -1,0 +1,143 @@
+using System;
+using System.IO;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+
+internal static class SetupUiTests {
+    static string output;
+    static void Assert(bool value, string message) {
+        if (!value) throw new Exception("FAILED "+message);
+        Console.WriteLine("PASS: "+message);
+    }
+    static void Pump(Func<bool> until) {
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        do {
+            Dispatcher.CurrentDispatcher.Invoke(DispatcherPriority.Background, new Action(delegate{}));
+            if (until()) return;
+            Thread.Sleep(10);
+        } while(clock.ElapsedMilliseconds<8000);
+        throw new TimeoutException();
+    }
+    static void Click(SetupView ui, string name) {
+        var b=ui.B(name);
+        if (!b.IsEnabled) throw new Exception("Disabled: "+name);
+        b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Pump(()=>!ui.Busy);
+    }
+    static void Capture(SetupView ui,string name,int width=660,int height=727) {
+        Render(ui.Root,name,width,height);
+    }
+    static void Render(FrameworkElement v,string name,int width,int height) {
+        v.Measure(new Size(width,height));
+        v.Arrange(new Rect(0,0,width,height));
+        v.UpdateLayout();
+        var bmp=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
+        bmp.Render(v);
+        var encoder=new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bmp));
+        using (var file=File.Create(Path.Combine(output,name+".png"))) encoder.Save(file);
+    }
+    // Read resources from the built binary. Never invoke its Main or change
+    // the real user's setup. Apply only to a fresh sandbox with fake links.
+    static void VerifyPackage(string folder,string dir) {
+        var asm=Assembly.LoadFrom(Path.Combine(folder,Installer.SetupFile));
+        var type=asm.GetType("Installer",true);
+        const BindingFlags instance=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
+        var engine=type.GetMethod("SystemInstall",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,null);
+        var hashes=(Dictionary<string,string>)type.GetField("Expected",instance).GetValue(engine);
+        string version=(string)type.GetField("VersionText",instance).GetValue(engine);
+        Installer.VerifyFiles(folder,hashes,true);
+        Assert(hashes.Count==Installer.Files.Length,"all packaged files match embedded manifest v"+version);
+        var view=asm.GetType("SetupView",true);
+        object setup=Activator.CreateInstance(view,instance,null,new object[]{engine,true},null);
+        Render((FrameworkElement)view.GetField("Root",instance).GetValue(setup),"setup-local",680,730);
+        var fixture=SetupTests.Fixture(dir,version,new SignInStatus());
+        var app=new Installer(fixture.Root,folder,fixture.Desktop,fixture.Startup,fixture.Official,version,hashes,fixture.LoginProbe);
+        app.Apply(app.Inspect(),true,false,false,false);
+        Installer.VerifyFiles(app.Current,hashes,true);
+        Assert(app.Inspect().Has("desktop") && File.Exists(app.Exe),"install real payload in isolated folder");
+        app.Apply(app.Inspect(),false,false,true,false);
+        Assert(!Directory.Exists(app.Current),"remove real payload from isolated folder");
+    }
+    [STAThread]
+    static void Main(string[] args) {
+        try {
+            output=Path.GetFullPath(args[0]);
+            Directory.CreateDirectory(output);
+            var application=new Application();
+            var dir=Path.Combine(output,"fixture-"+Guid.NewGuid().ToString("N"));
+            if(args.Length>1) VerifyPackage(Path.GetFullPath(args[1]),Path.Combine(dir,"package"));
+            var status=new SignInStatus();
+            var a=SetupTests.Fixture(dir,"0.4.0",status);
+            var ui=new SetupView(a,true);
+            Capture(ui,"zh-empty");
+            Assert(!ui.Box("Redirect").IsEnabled && !ui.B("Apply").IsEnabled,"no default changes or unverified shortcut");
+            string path=Path.Combine(a.Desktop,"Codex.lnk");
+            DesktopLinks.Create(path,a.Official,"");
+            string before=Installer.Digest(path);
+            ui.Load();
+            ui.Box("Desktop").IsChecked=true;
+            status.Official=true; Click(ui,"Rescan");
+            ui.Box("Login").IsChecked=true;
+            Capture(ui,"zh-conflict");
+            Assert(!ui.B("Apply").IsEnabled,"native startup conflict prevents apply");
+            status.Official=false; status.Other=true; Click(ui,"Rescan");
+            Assert(!ui.B("Apply").IsEnabled,"second launcher is flagged");
+            ui.Box("Confirmed").IsChecked=true;
+            Assert(ui.B("Apply").IsEnabled,"reviewed other startup permits sign-in");
+            status.Other=false; Click(ui,"Rescan");
+            ui.Box("Redirect").IsChecked=true;
+            Capture(ui,"zh-options");
+            Click(ui,"Apply");
+            Assert(File.Exists(a.Exe) && ui.Snapshot.State.Links.Count==3,"install via UI controls");
+            Click(ui,"Language");
+            Capture(ui,"en-installed");
+            Assert(ui.On("Desktop") && ui.On("Login") && ui.On("Redirect"),"language preserves selections");
+            string opened=null;
+            ui.Open=url=>{opened=url;};
+            int requests=0;
+            ui.Check=delegate { requests++; Thread.Sleep(120); return new ReleaseCheck {
+                Version=new Version(0,5,0),Preview=true,Title="A sample Windows release"}; };
+            Assert(requests==0,"no implicit network");
+            var pos=ui.Box("Desktop").TranslatePoint(new Point(),ui.Root);
+            Click(ui,"Check");
+            Capture(ui,"checking");
+            Assert(pos==ui.Box("Desktop").TranslatePoint(new Point(),ui.Root),"check preserves layout while waiting");
+            Pump(()=>ui.B("Check").IsEnabled);
+            Capture(ui,"en-update");
+            Assert(pos==ui.Box("Desktop").TranslatePoint(new Point(),ui.Root),"check preserves layout on completion");
+            Assert(requests==1 && opened==null,"check alone launches nothing");
+            Click(ui,"View");
+            Assert(opened=="https://github.com/wzhs-114/codex-prediction-archive/releases/tag/v0.5.0","click opens version page only");
+            ui.Check=delegate{throw new IOException();};
+            Click(ui,"Check"); Pump(()=>ui.B("Check").IsEnabled);
+            Assert(ui.Get<TextBlock>("News").Text.Contains("0.5.0"),"failure preserves prior result");
+            var b=SetupTests.Fixture(dir,"0.5.0",status);
+            ui=new SetupView(b,true);
+            Assert(ui.Get<TextBlock>("Heading").Text.Contains("0.4.0") && ui.B("Apply").Content.ToString()=="升级","upgrade preview");
+            Capture(ui,"upgrade");
+            using(File.Open(Path.Combine(a.Current,@"app\node.exe"),FileMode.Open,FileAccess.Read,FileShare.Read)){
+                Click(ui,"Apply");
+                Assert(ui.B("Apply").Content.ToString()=="重试" && ui.On("Login"),"busy upgrade preserves choices");
+                Capture(ui,"busy");
+            }
+            Click(ui,"Apply");
+            Assert(ui.Snapshot.State.Version=="0.5.0","explicit retry upgrades");
+            ui.Confirm=message=>false;
+            Click(ui,"Remove");
+            Assert(File.Exists(a.Exe),"cancel remove");
+            ui.Confirm=message=>true;
+            Click(ui,"Remove");
+            Assert(!File.Exists(a.Exe) && Installer.Digest(path)==before,"remove via UI restores original");
+            Capture(ui,"removed");
+            application.Shutdown();
+        } catch(Exception e) {Console.Error.WriteLine(e);Environment.ExitCode=1;}
+    }
+}
