@@ -23,14 +23,14 @@ export function concealed(timing,running,open) {
 }
 
 // Both rectangles use layout viewport coordinates, including when zoomed.
-export function getPlacement(anchor, { width, height, left = 0, top = 0 }, layout='standard', full=false) {
+export function getPlacement(anchor, { width, height, left = 0, top = 0 }, layout='standard', full=false, page='current') {
   const inset = Math.min(10, width / 10);
   const right = left + width - inset;
   const available = width - 2 * inset;
   const wide=layout==='wide';
   const w = Math.min(layout==='minimal'?76:controlWidth, available);
   const pw = Math.min(wide?anchor.width:panelWidth, available);
-  const x = clamp(wide?anchor.left:anchor.right - w, left + inset, right - w);
+  const x = clamp(anchor.right - w, left + inset, right - w);
   // Clamping the sheet separately keeps the button still near the left edge.
   const px = clamp(wide?anchor.left:x + w - pw, left + inset, right - pw);
 
@@ -45,7 +45,10 @@ export function getPlacement(anchor, { width, height, left = 0, top = 0 }, layou
   const offset = Math.min(gap, spare / 2);
   const margin = Math.min(10, spare - 2 * offset);
   const y = down ? bottom - room + offset : top + room - offset - controlHeight;
-  const ph = clamp(room - 2 * offset - controlHeight - margin, 0, wide?(full?height:202):panelHeight);
+  // The settings and history views never inherit a reader's expanded height.
+  const limit = page==='settings' ? 360 : page==='history' ? 320 :
+    wide ? (full ? height : 202) : panelHeight;
+  const ph = clamp(room - 2 * offset - controlHeight - margin, 0, limit);
   return {
     toggle: { x, y, width: w, height: controlHeight },
     panel: { x: px, y: down ? y + controlHeight + offset : y - offset - ph, width: pw, height: ph },
@@ -137,7 +140,8 @@ const styles = `
   .toggle {
     width: 100%;
     height: ${controlHeight}px;
-    gap: 7px;
+    gap: 6px;
+    padding-inline: 6px;
     background: var(--paper);
     border-color: var(--line);
     border-radius: 10px;
@@ -254,6 +258,7 @@ const styles = `
   button:not(.copy,.toggle) {min-height:28px;padding:2px 7px}
   button:hover:enabled,button[aria-pressed=true] {background:var(--wash);color:var(--accent)}
   .settings,.records {min-height:0;overflow:auto;overscroll-behavior:contain;padding:5px}
+  .records {flex:1}
   .group {flex-wrap:wrap}
   .records button {width:100%;display:block;text-align:left;text-overflow:ellipsis;overflow:hidden}
   .wide [data-content] {padding:9px 14px;line-height:25px}
@@ -395,6 +400,7 @@ export function mountPanel(options) {
   let older=false, suppressClick=false, readerScroll=null;
   let config=null, confirmClear=false, pendingAction=null, notice='', revision=0;
   let timer, destroyed=false, watching=false, full=false, drag, selection;
+  let strip, previewing=false, waitForExit=false, leaveTimer;
   const viewport=win.visualViewport;
   const unavailable='一次性预览未连接历史库';
   const failure='历史不可用，请检查本地连接';
@@ -416,7 +422,12 @@ export function mountPanel(options) {
     const {toggle:button,panel,down,visible}=getPlacement(bounds,{
       width:viewport?.width??win.innerWidth,height:viewport?.height??win.innerHeight,
       left:viewport?.offsetLeft,top:viewport?.offsetTop
-    },prefs.layout,full||page==='settings'||page==='history');
+    },prefs.layout,full,page);
+    strip=visible&&prefs.layout==='wide' ? {
+      left: panel.x, right: panel.x+panel.width,
+      top: down ? bounds.bottom : button.y-gap,
+      bottom: down ? button.y+button.height+gap : bounds.top
+    } : null;
     const set=(key,value)=>host.style.setProperty(key,value,'important');
     set('display',visible?'block':'none');
     set('left',button.x+'px');
@@ -424,9 +435,13 @@ export function mountPanel(options) {
     set('width',button.width+'px');
     set('height',button.height+'px');
     sheet.style.left=panel.x-button.x+'px';
-    sheet.style.top=panel.y-button.y+'px';
+    // Size settings to their contents, anchored to the same edge even if
+    // loading finishes, labels wrap or the composer grows an attachment.
+    sheet.style.top=down ? panel.y-button.y+'px' : 'auto';
+    sheet.style.bottom=down ? 'auto' : button.y+button.height-panel.y-panel.height+'px';
     sheet.style.width=panel.width+'px';
-    sheet.style.height=panel.height+'px';
+    sheet.style.maxHeight=panel.height+'px';
+    sheet.style.height=page==='settings'?'auto':panel.height+'px';
     sheet.classList.toggle('short',panel.height<146);
     arrow.classList.toggle('reverse',state.open!==down);
     expand.hidden=prefs.layout!=='wide'||!state.text||(!full&&content.scrollHeight<=content.clientHeight+1);
@@ -450,7 +465,8 @@ export function mountPanel(options) {
     name.textContent=sourceLabel+'预测';
     previousLabel.textContent=sourceLabel;
     toggle.setAttribute('aria-label',name.textContent);
-    availability.textContent=(original||pinned)?(prior?sourceLabel+'就绪':'就绪'):(prior?'上轮暂无':'暂无');
+    const prefix=prior&&prefs.layout==='minimal'?sourceLabel:'';
+    availability.textContent=prefix+((original||pinned)?'就绪':'暂无');
     availability.classList.toggle('ready',!!(original||pinned));
     current.textContent=(pinned?'切到':'')+(options.running?'上轮':'本轮');
     current.setAttribute('aria-pressed',String(page==='current'&&!pinned));
@@ -471,6 +487,7 @@ export function mountPanel(options) {
     if(content.textContent!==next){
       clearSelection();
       readerScroll=null;
+      full=false;
       content.textContent=next;
       content.scrollTop=0;
     }
@@ -554,7 +571,7 @@ export function mountPanel(options) {
       readerScroll=content.hidden?null:content.scrollTop;
     }
     if(next==='current'&&page==='current'||next==='history')pinned=null;
-    page=next;revision++;full=false;confirmClear=false;
+    page=next;revision++;confirmClear=false;
     clearSelection();
     refreshText();
     if(page==='history')list();
@@ -570,9 +587,47 @@ export function mountPanel(options) {
       timer=win.setTimeout(()=>dispatch({type:'clear'}),2400);
     }
   }
+  function pinPreview(){
+    if(!previewing)return;
+    win.clearTimeout(leaveTimer);
+    leaveTimer=undefined;
+    previewing=false;
+  }
+  function closePreviewSoon(){
+    if(!previewing||leaveTimer!==undefined)return;
+    leaveTimer=win.setTimeout(()=>{
+      leaveTimer=undefined;
+      if(previewing&&!destroyed&&state.open)onToggle();
+      waitForExit=false;
+    },300);
+  }
+  // Use the cached geometry and a passive listener. A transparent overlay
+  // here would intercept clicks on the final lines of the conversation.
+  function trackPointer(e){
+    if(!strip||e.pointerType==='touch'||e.buttons)return;
+    const inside=e.clientX>=strip.left&&e.clientX<strip.right&&
+      e.clientY>=strip.top&&e.clientY<strip.bottom;
+    if(!inside)waitForExit=false;
+    if(previewing){
+      if(!inside&&e.target!==host)return closePreviewSoon();
+      win.clearTimeout(leaveTimer);
+      leaveTimer=undefined;
+    }else if(inside&&!state.open&&!waitForExit&&concealed(prefs.timing,options.running,false)){
+      previewing=true;
+      dispatch({type:'toggle'});
+    }
+  }
   function onToggle(){
+    pinPreview();
     if(!dispatch({type:'toggle'}))return;
-    if(!state.open){detail=null;pinned=null;show('current')}
+    if(!state.open){
+      waitForExit=!!strip;
+      detail=null;pinned=null;show('current');
+    }
+  }
+  function activateToggle(){
+    if(previewing)pinPreview();
+    else onToggle();
   }
 
   // The document selection belongs to ProseMirror, including during IME.
@@ -613,6 +668,7 @@ export function mountPanel(options) {
     drag=null;
   });
   function keepSelection(event){
+    if(!event.composedPath().includes(toggle))pinPreview();
     if(event.cancelable)event.preventDefault();
     event.stopPropagation();
   }
@@ -627,7 +683,11 @@ export function mountPanel(options) {
   root.addEventListener('pointerdown',keepSelection);
   root.addEventListener('mousedown',keepSelection);
   for(const key of ['click','pointerup','mouseup'])root.addEventListener(key,e=>e.stopPropagation());
-  toggle.addEventListener('click',onToggle);
+  toggle.addEventListener('click',activateToggle);
+  root.addEventListener('focusin',pinPreview);
+  doc.addEventListener('pointermove',trackPointer,{capture:true,passive:true});
+  doc.addEventListener('pointerleave',closePreviewSoon);
+  win.addEventListener('blur',closePreviewSoon);
   doc.addEventListener('visibilitychange',syncWatch);
   win.addEventListener('resize',position);
   win.addEventListener('scroll',position,true);
@@ -683,6 +743,7 @@ export function mountPanel(options) {
     },
     archiveError(){notice=failure;render()},
     reset(){
+      pinPreview();waitForExit=false;
       original=pinned=detail=null;
       page='current';revision++;
       records.replaceChildren();
@@ -691,6 +752,10 @@ export function mountPanel(options) {
     destroy(){
       if(destroyed)return;
       destroyed=true;
+      pinPreview();
+      doc.removeEventListener('pointermove',trackPointer,true);
+      doc.removeEventListener('pointerleave',closePreviewSoon);
+      win.removeEventListener('blur',closePreviewSoon);
       clearSelection();
       doc.removeEventListener('visibilitychange',syncWatch);
       if(watching)options.watch?.(false);

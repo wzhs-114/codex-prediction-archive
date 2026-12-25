@@ -67,7 +67,8 @@ test('mounted 3×3 settings survive remount, run/idle, expand, direct copy, drag
       assert.equal(get('current').textContent,'上轮');
       if(layout==='wide'){
         assert.equal(get('sheet').style.width,'640px');
-        assert.equal(panel.host.style.left,'130px');
+        assert.equal(panel.host.style.left,'608px');
+        assert.equal(get('sheet').style.left,'-478px');
         assert.ok(parseInt(panel.host.style.top)+34<600);
         const before=parseInt(get('sheet').style.height);
         click('expand');

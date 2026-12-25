@@ -57,7 +57,8 @@ Detach before switching modes. Use **Ctrl+C** in the archive terminal to stop it
 - **本轮预测** opens the current suggestion. **就绪** means a suggestion is available. While Codex is responding, **上轮** identifies a previous suggestion. A blank panel can simply mean that no matching suggestion has arrived.
 - **复制** or a click on the text copies the full suggestion. Drag to select text without triggering a copy. Use **历史** to browse saved entries for this thread.
 - **⚙** opens settings. Pick a visibility rule (always visible, hide during replies, or reveal on hover) independently of the layout (minimal, standard, or composer width). The choices take effect immediately.
-- Hover near the top-right of the composer, or the top-left in full-width mode, to reveal a hidden control. You can also use **Tab**, **Enter** and **Esc**.
+- The control stays at the upper right in all layouts. In full-width mode, move the pointer just above any part of the composer's top edge to preview a hidden prediction. Click the control to keep the panel open. You can also use **Tab**, **Enter** and **Esc**.
+- Settings fit their contents. History scrolls inside the panel. Only expanding a long prediction uses the full available height.
 
 ## Privacy
 
@@ -132,7 +133,8 @@ $port = Read-Host '本机 Codex 测试端口'
 - 点击「本轮预测」查看原文。「就绪」表示已有可读建议。回答进行时，「上轮」表示正在查看上一轮的内容。未收到符合条件的预测时，面板会留空。
 - 点击正文或「复制」复制完整原文。拖选文字不会触发整段复制。「历史」用于查阅当前线程的记录。
 - 点右上角齿轮，将「一直常驻、智能隐藏、始终默认隐藏」与「极简、标准、同宽」自由组合。设置即时生效。智能隐藏只在回答进行时默认收起。
-- 把鼠标移到输入框上方靠右的按钮区即可唤出隐藏控件，同宽模式靠左。也可以用 **Tab** 聚焦、**Enter** 展开、**Esc** 收起。
+- 三种样式的按钮都在输入框右上方。同宽模式下，按钮隐藏时从输入框上沿任意位置向上移即可预览。移出后约 0.3 秒收起，点击右上方的预测按钮可固定展开。也可以用 **Tab** 聚焦、**Enter** 展开、**Esc** 收起。
+- 设置页按内容调整高度，历史记录在面板内滚动。只有点开长预测的「展开全文」才会使用全部可用高度。
 
 ### 数据与隐私
 

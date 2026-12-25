@@ -54,6 +54,12 @@ try{
       assert.ok(Math.abs(sheet.x-box.x)<1&&Math.abs(sheet.width-box.width)<1&&sheet.y<box.y);
       await act('expand').click();
       assert.ok((await page.locator('.sheet').boundingBox()).height>sheet.height);
+      await act('settings').click();
+      assert.ok((await page.locator('.sheet').boundingBox()).height<=360);
+      await act('back').click();
+      assert.ok((await page.locator('.sheet').boundingBox()).height>sheet.height);
+      await toggle.click();await toggle.click();
+      assert.equal((await page.locator('.sheet').boundingBox()).height,sheet.height);
     }
     await toggle.click();
     for(const running of [false,true]){
@@ -113,5 +119,75 @@ try{
   assert.equal(await toggle.getAttribute('aria-expanded'),'false');
   await page.evaluate(()=>panel.destroy());
   assert.equal(await toggle.count(),0);
+  await checkWidePanel(page,act);
   console.log('Standalone panel UI passed');
 }finally{await browser.close()}
+
+async function checkWidePanel(page,act){
+  await page.setViewportSize({width:1542,height:1032});
+  await page.mouse.move(0,0);
+  await page.evaluate(()=>{
+    localStorage.setItem('cpa.layout','wide');
+    localStorage.setItem('cpa.timing','smart');
+    const anchor=document.querySelector('#editor');
+    anchor.style.cssText='top:918px;left:171px;width:1148px;height:98px';
+    const probe=document.createElement('button');
+    probe.style.cssText='position:fixed;top:880px;left:700px;width:100px;height:30px';
+    probe.onclick=()=>{window.underneath=true};
+    document.body.append(probe);
+    window.panel=mountPanel({anchor,widthAnchor:anchor,running:true,copy:async()=>{},
+      archive:async op=>op==='list'?{rows:Array.from({length:10},(_,i)=>({text:'record '+i,received:1}))}
+        :{enabled:true,days:30}});
+    panel.update({text:'上一轮建议'});
+  });
+  const toggle=act('toggle'),sheet=page.locator('.sheet');
+  const opacity=()=>page.locator('.surface').evaluate(s=>getComputedStyle(s).opacity);
+  const start=await toggle.boundingBox();
+  const insets=await toggle.evaluate(t=>{
+    const b=t.getBoundingClientRect();
+    return [t.querySelector('.icon-mark').getBoundingClientRect().left-b.left,
+      b.right-t.querySelector('.icon-arrow').getBoundingClientRect().right];
+  });
+  console.log('wide running button',start,'icon insets',insets);
+  assert.ok(insets.every(px=>px>=6),'running label clips the icons');
+  assert.equal(start.x+start.width,1319);
+  assert.equal(await opacity(),'0');
+  // Approach from the actual composer, without knowing where the button is.
+  for(const x of [190,745,1280]){
+    await page.mouse.move(x,925);
+    await page.mouse.move(x,915);
+    await sheet.waitFor({state:'visible'});
+    assert.equal(await page.locator('[data-content]').innerText(),'上一轮建议');
+    await page.mouse.move(x,865,{steps:10});
+    await page.waitForTimeout(340);
+    assert.ok(await sheet.isVisible());
+    await page.mouse.move(1,1);
+    assert.ok(await sheet.isVisible());
+    await sheet.waitFor({state:'hidden'});
+  }
+  await page.mouse.click(740,895);
+  assert.equal(await page.evaluate(()=>window.underneath),true,'invisible strip must not steal clicks');
+  await toggle.click();
+  await page.mouse.move(1,1);
+  await page.waitForTimeout(350);
+  assert.ok(await sheet.isVisible(),'click keeps a hover preview open');
+  await act('settings').click();
+  const settings=await sheet.boundingBox();
+  assert.ok(settings.height<=320 && settings.y>500);
+  assert.equal(settings.width,1148);
+  const back=await act('back').boundingBox();
+  assert.ok(settings.y+settings.height-back.y-back.height<15);
+  assert.deepEqual(await toggle.boundingBox(),start);
+  await page.evaluate(()=>document.querySelector('#editor').style.cssText+=';top:788px;height:228px');
+  await page.waitForFunction(()=>panel.host.getBoundingClientRect().top===746);
+  const resized=await sheet.boundingBox();
+  assert.equal(resized.height,settings.height);
+  assert.equal(resized.y+resized.height,738);
+  await act('history').click();
+  await act('record').last().waitFor();
+  assert.ok((await sheet.boundingBox()).height<=360);
+  assert.ok(await page.locator('.records').evaluate(r=>r.scrollHeight>r.clientHeight));
+  await act('record').last().click();
+  assert.equal(await page.locator('[data-content]').innerText(),'record 9');
+  await page.evaluate(()=>panel.destroy());
+}
