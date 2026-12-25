@@ -178,7 +178,7 @@ async function checkWidePanel(page,act){
   assert.ok(await sheet.isVisible(),'click keeps a hover preview open');
   await act('settings').click();
   const settings=await sheet.boundingBox();
-  assert.ok(settings.height<=320 && settings.y>500);
+  assert.ok(settings.height<=360 && settings.y>500);
   assert.equal(settings.width,1148);
   const back=await act('back').boundingBox();
   assert.ok(settings.y+settings.height-back.y-back.height<15);
@@ -206,6 +206,7 @@ async function checkLanguageAndTheme(page,act){
     document.documentElement.dataset.theme='dark';
     const anchor=document.querySelector('#editor');
     window.calls=0;
+    window.startup=false;
     window.create=()=>{
       window.panel=mountPanel({anchor,copy:async s=>window.lastCopy=s,
         archive:async action=>{
@@ -218,7 +219,12 @@ async function checkLanguageAndTheme(page,act){
               {text:'Last year',received:Date.UTC(2025,11,31,15,59,59)}
             ],more:true};
           }
-          return {enabled:true,days:30};
+          if(action==='settings')return {enabled:true,days:30,startup:window.startup};
+          if(action==='startup'){
+            window.startup=!window.startup;
+            return {startup:window.startup};
+          }
+          return {enabled:true,days:30,startup:window.startup};
         }});
       panel.update({text:'原文 Draft'});
     };
@@ -264,6 +270,10 @@ async function checkLanguageAndTheme(page,act){
   await act('back').click();
   await act('record').first().click();
   await act('settings').click();
+  await act('startup').waitFor();
+  assert.equal(await act('startup').innerText(),'已关闭 · 开启');
+  await act('startup').click();
+  await page.waitForFunction(()=>panel.host.shadowRoot.querySelector('[data-action="startup"]').textContent==='已开启 · 关闭');
   await act('language-en').click();
   assert.equal(await lang(),'en');
   assert.equal(await act('back').textContent(),'Back');

@@ -222,7 +222,7 @@ export function attach(editor,source,{
     const options={anchor:composerAnchor(editor),widthAnchor:editor.closest('[class*="ComposerLayoutRoot-"]'),
       turnId:next.latestTurnId,running:!!next.running,previous,
       archive:request && (async(action,value)=>{
-        if(!valid()||!['list','settings','enabled','clear','days'].includes(action))throw Error('Inactive');
+        if(!valid()||!['list','settings','enabled','clear','days','startup'].includes(action))throw Error('Inactive');
         if(action==='enabled')recording=value;
         if(action==='clear')clearRevision++;
         if(action==='clear'||(action==='enabled'&&!value))revokeHistory();

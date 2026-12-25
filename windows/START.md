@@ -13,7 +13,7 @@ Managed entries use `%LOCALAPPDATA%\Programs\Codex Prediction Archive\Current`. 
 
 ## Sign-in and updates
 
-In **Codex Predictions Setup.exe**, select **Start when I sign in to Windows** and apply. Clear it and save to remove this tool's sign-in entry. Selecting only this option is enough for a fixed installation.
+After a fixed install, use the prediction panel's **Settings → Windows sign-in** switch for routine changes. It updates this tool's own sign-in entry without reopening Setup. In **Codex Predictions Setup.exe**, the same option is available for first setup and recovery. Clear it and save to remove this tool's sign-in entry. Selecting only this option is enough for a fixed installation.
 
 Click **Check for updates** to query public GitHub releases, including Windows previews. Click **View on GitHub** separately to open the page. There is no scheduled check, automatic download or automatic installation. No history or drafts are sent.
 
@@ -44,7 +44,7 @@ To remove a managed install, fully quit Codex and use **Restore and remove** fro
 
 ### 登录自启与升级
 
-打开 **Codex Predictions Setup.exe**，勾选「登录 Windows 时自动启动」并应用。单独选这一项也可以使用固定目录。取消勾选并保存后会移除本工具的自启项。
+完成固定安装后，日常可直接在预测面板「设置 → 登录 Windows」里开关本工具的自启，不必再次打开 Setup。首次安装或面板不可用时，仍可打开 **Codex Predictions Setup.exe**，勾选「登录 Windows 时自动启动」并应用。单独选这一项也可以使用固定目录。取消勾选并保存后会移除本工具的自启项。
 
 点击「检查更新」才会查询 GitHub 公开版本，结果包含 Windows 预发布版。另点「打开发布页」才会跳转。没有定时检查、自动下载或自动安装，也不会发送历史或草稿。
 

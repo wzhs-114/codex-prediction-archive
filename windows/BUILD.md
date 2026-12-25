@@ -33,6 +33,8 @@ The Windows tests use temporary shortcuts, fake desktop and startup folders and 
 
 A real cold launch is a separate test. Save work, fully exit the desktop, and follow START.md. In a local thread start a draft during a reply. Check a naturally arriving prediction, preserve the draft and verify one history row. Fully quit, confirm port and companion exit, then launch from the original icon to verify the unmodified experience.
 
+After a fixed installation, the panel's Windows sign-in switch calls the installed Setup binary with a narrow private command. It does not open a window, use PowerShell, change the official Store package or update desktop shortcuts. Setup remains the owner of the journal and shortcut checks. Portable packages without an installed state show the Setup-first message.
+
 ## Startup choice · 2026-12-25
 
 - [Electron](https://www.electronjs.org/docs/latest/api/command-line-switches) documents adding the debugging switch before app readiness. A session hook can start a companion later but cannot supply the missing switch to this running build.

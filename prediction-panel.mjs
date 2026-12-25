@@ -21,6 +21,9 @@ const messages = {
     back:'Back',expand:'Show more',collapse:'Show less',
     copy:{idle:'Copy',busy:'Copying…',success:'Copied',error:'Copy failed'},
     saved:'Local history',days:'Keep for',duration:n=>n===1?'1 day':n+' days',
+    startup:'Windows sign-in',startupOn:'On · Turn off',startupOff:'Off · Turn on',
+    startupUnknown:'Run Setup once to enable this setting.',startupUnavailable:'Run Setup once to enable sign-in startup.',
+    startupConflict:'Another launcher is active. Review Startup apps and try again.',startupFailure:'Could not change sign-in startup.',
     on:'On · Turn off',off:'Off · Turn on',unknown:'Unknown',sync:'Saving…',
     clear:'Clear this chat',confirm:'Confirm clear',cleared:'History cleared for this chat',
     unavailable:'History is unavailable in preview mode.',
@@ -42,6 +45,9 @@ const messages = {
     back:'返回',expand:'展开全文',collapse:'收起全文',
     copy:{idle:'复制',busy:'复制中',success:'已复制',error:'复制失败'},
     saved:'本地历史',days:'保留',duration:n=>n+' 天',
+    startup:'登录 Windows',startupOn:'已开启 · 关闭',startupOff:'已关闭 · 开启',
+    startupUnknown:'请先运行一次 Setup 才能使用此设置',startupUnavailable:'请先运行一次 Setup 才能开启登录自启',
+    startupConflict:'检测到其他启动入口，请检查启动应用后重试',startupFailure:'登录自启设置失败',
     on:'已开启 · 关闭',off:'已关闭 · 开启',unknown:'状态未知',sync:'同步中…',
     clear:'清空本线程',confirm:'确认清空',cleared:'本线程历史已清空',
     unavailable:'一次性预览未连接历史库',failure:'历史不可用，请检查本地连接',
@@ -454,6 +460,8 @@ export function mountPanel(options) {
   }
   const historyPrefs=group('saved');
   const enabled=action(historyPrefs,'enabled','',()=>configure('enabled',!config.enabled));
+  const startupPrefs=group('startup');
+  const startup=action(startupPrefs,'startup','',()=>configure('startup',!(config?.startup===true)));
   const retention=group('days');
   for(const days of [1,7,30,90])choice(retention,'days',days,()=>configure('days',days));
   const clear=action(historyPrefs,'clear','',()=>{
@@ -586,9 +594,11 @@ export function mountPanel(options) {
       button.setAttribute('aria-pressed',String((config?.[key]??prefs[key])===value));
       if(key==='days')button.disabled=saving||!config;
     }
-    retention.hidden=historyPrefs.hidden=!options.archive;
+    retention.hidden=historyPrefs.hidden=startupPrefs.hidden=!options.archive;
     enabled.textContent=saving?t.sync:config?(config.enabled?t.on:t.off):t.unknown;
     enabled.disabled=clear.disabled=saving||!config;
+    startup.textContent=saving?t.sync:config?.startup===true?t.startupOn:config?.startup===false?t.startupOff:t.startupUnknown;
+    startup.disabled=saving||!config;
     clear.textContent=confirmClear?t.confirm:t.clear;
     note.textContent=options.archive?(t[notice]??''):t.unavailable;
     position();
@@ -620,16 +630,18 @@ export function mountPanel(options) {
     if(!options.archive||pendingAction)return;
     pendingAction=action;confirmClear=false;notice='';
     render();
+    const prior=config;
     try{
       // Same-thread transitions reuse this panel. The bridge validates the
       // owner on reply; keep the control pending until SQLite confirms it.
       const result=await options.archive(action,value);
       if(destroyed)return;
-      config=result;
+      config=action==='startup' && prior ? {...prior,...(result.startup===null?{}:result)} : result;
+      if(action==='startup' && result.issue)notice=result.issue;
       if(action==='clear')notice='cleared';
     }catch{
-      config=null;
-      notice='failure';
+      config=action==='startup'?prior:null;
+      notice=action==='startup'?'startupFailure':'failure';
     }finally{pendingAction=null;render()}
   }
   function clearRecords(){

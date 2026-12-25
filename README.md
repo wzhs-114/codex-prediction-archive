@@ -27,7 +27,7 @@ Use this launcher whenever you want the panel after a full quit. To return to st
 
 - **Codex Predictions Setup.exe** can add a separate desktop shortcut or back up and redirect an eligible Codex desktop shortcut you select. Uncheck it and apply to restore the original. Pinned apps and custom launchers stay as they are.
 - Managed shortcuts point to a fixed per-user installation. For an upgrade, fully quit Codex, extract the new full ZIP into a fresh folder and run its Setup. Review your existing choices and click **Upgrade**. Portable users can launch directly from the new folder. Both modes keep the same local history.
-- **Setup** also offers Windows sign-in and manual release checks. Only **Check for updates** contacts the GitHub API. Opening the release page is a separate click. Nothing is downloaded or installed automatically. See [START](windows/START.md) for sign-in conflicts, troubleshooting and removal.
+- After a fixed install, the prediction panel's **Settings → Windows sign-in** switch changes this tool's sign-in entry without reopening Setup. Setup remains the recovery path when the panel is unavailable or the install has not been created yet. Only **Check for updates** contacts the GitHub API. Opening the release page is a separate click. Nothing is downloaded or installed automatically. See [START](windows/START.md) for sign-in conflicts, troubleshooting and removal.
 
 ## What you can do
 
@@ -86,7 +86,7 @@ Independent project, unaffiliated with OpenAI. Source available under **MIT + NO
 
 - **Codex Predictions Setup.exe** 可以创建独立桌面快捷方式，也可以备份并接管你选中的官方桌面快捷方式。取消勾选并应用即可恢复原件。任务栏固定项和自定义启动器保持原样。
 - 托管的快捷方式指向当前 Windows 用户的固定安装目录。升级时完全退出 Codex，把新版完整 ZIP 解压到新目录，打开里面的 Setup，核对沿用的选项后点「升级」。便携用户直接从新目录启动即可。两种方式沿用同一份本地历史。
-- 在 **Setup** 中可以开启登录自启，或手动检查更新。点击「检查更新」才会查询 GitHub，另点「打开发布页」才会跳转，不自动下载或安装。[启动说明](windows/START.md)提供自启冲突、异常处理和卸载方法。
+- 完成固定安装后，预测面板的「设置 → 登录 Windows」可以直接开关本工具的登录自启，不必再次打开 Setup。面板不可用或还没完成安装时，Setup 仍是恢复入口。点击「检查更新」才会查询 GitHub，另点「打开发布页」才会跳转，不自动下载或安装。[启动说明](windows/START.md)提供自启冲突、异常处理和卸载方法。
 
 ### 面板怎么用
 

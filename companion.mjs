@@ -1,8 +1,33 @@
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as pause } from 'node:timers/promises';
 import { connectDesktop } from './preview.mjs';
 import { openArchive } from './archive.mjs';
+
+function startupControl(action) {
+  const setup=process.env.CPA_SETUP;
+  if(!setup || !path.isAbsolute(setup) || path.basename(setup)!=='Codex Predictions Setup.exe')
+    return {startup:null,issue:'startupUnavailable'};
+  try {
+    const result=spawnSync(setup,['--panel-login',action],{
+      windowsHide:true,stdio:['ignore','ignore','ignore'],timeout:9000
+    });
+    const code=result.error||result.signal?4:result.status;
+    if(code===0||code===1)return {startup:code===0};
+    if(code===2)return {startup:null,issue:'startupUnavailable'};
+    if(code===3)return {startup:null,issue:'startupConflict'};
+    return {startup:null,issue:'startupFailure'};
+  } catch { return {startup:null,issue:'startupFailure'}; }
+}
+
+function execute(store,job) {
+  if(job.action==='startup')return startupControl(job.value?'on':'off');
+  const result=store.execute(job);
+  if(job.action==='settings')return {...result,...startupControl('status')};
+  return result;
+}
 
 export async function serve(socket, script, open, signal) {
   let sequence=0, store;
@@ -42,7 +67,7 @@ export async function serve(socket, script, open, signal) {
         if(jobs===null)return;
         if(!Array.isArray(jobs)||jobs.length>64)throw Error('Invalid batch');
         results=jobs.map(job=>{
-          try{return {ok:true,data:store.execute(job)}}catch{return {ok:false}}
+          try{return {ok:true,data:execute(store,job)}}catch{return {ok:false}}
         });
         if(Date.now()>=nextSweep){store.sweep();nextSweep=Date.now()+3600000}
         if(!jobs.length)await pause(300);

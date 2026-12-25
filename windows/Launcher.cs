@@ -154,6 +154,8 @@ internal static class Launcher {
         info.EnvironmentVariables.Remove("NODE_PATH");
         info.EnvironmentVariables["NODE_USE_ENV_PROXY"] = "0";
         info.EnvironmentVariables["CPA_STORAGE"] = Data;
+        info.EnvironmentVariables["CPA_SETUP"] = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+            "Codex Predictions Setup.exe");
         using (var child = Process.Start(info)) {
             var result = child.StandardOutput.ReadLineAsync();
             return result.Wait(35000) && result.Result == "READY" && !child.HasExited;

@@ -97,6 +97,9 @@ internal static class SetupUiTests {
             Capture(ui,"zh-options");
             Click(ui,"Apply");
             Assert(File.Exists(a.Exe) && ui.Snapshot.State.Links.Count==3,"install via UI controls");
+            Assert(Setup.ApplyPanelLogin(a,"status")==0,"panel sees enabled sign-in");
+            Assert(Setup.ApplyPanelLogin(a,"off")==1 && !a.Inspect(false).Has("login"),"panel disables sign-in");
+            Assert(Setup.ApplyPanelLogin(a,"on")==0 && a.Inspect(false).Has("login"),"panel enables sign-in");
             Click(ui,"Language");
             Capture(ui,"en-installed");
             Assert(ui.On("Desktop") && ui.On("Login") && ui.On("Redirect"),"language preserves selections");

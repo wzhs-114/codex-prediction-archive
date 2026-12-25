@@ -267,8 +267,33 @@ internal sealed class SetupView {
 }
 
 internal static class Setup {
+    // Called by the panel through the already installed Setup binary. It uses
+    // the same journal and shortcut ownership checks as the visible screen.
+    internal static int ApplyPanelLogin(Installer app, string command) {
+        try {
+            var snapshot=app.Inspect(false);
+            if(snapshot.State.Version==null) return 2;
+            bool current=snapshot.Has("login");
+            if(command=="status") return current ? 0 : 1;
+            if(command!="on" && command!="off") return 4;
+            bool wanted=command=="on";
+            if(current==wanted) return current ? 0 : 1;
+            if(wanted) {
+                var signals=app.LoginProbe();
+                if(signals.Official || signals.Other || signals.Unknown) return 3;
+            }
+            foreach(var option in snapshot.Options) option.Selected=true;
+            app.Apply(snapshot,snapshot.Has("desktop"),wanted,false,false);
+            return app.Inspect(false).Has("login") ? 0 : 1;
+        } catch { return 4; }
+    }
+    static int PanelLogin(string command) {
+        return ApplyPanelLogin(Installer.SystemInstall(),command);
+    }
+
     [STAThread]
     public static int Main(string[] args) {
+        if(args.Length==2 && args[0]=="--panel-login") return PanelLogin(args[1]);
         if(args.Length!=0)return 1;
         bool chinese=CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="zh";
         try {
