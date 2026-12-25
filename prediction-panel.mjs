@@ -6,8 +6,54 @@ const compactHeight = 36;
 const gap = 8;
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-export const timings = {always:'一直常驻',smart:'智能隐藏',hidden:'始终默认隐藏'};
-export const layouts = {minimal:'极简',standard:'标准',wide:'同宽'};
+const messages = {
+  en: {
+    timing:'Visibility', layout:'Layout', language:'Language',
+    timings:{always:'Always',smart:'Smart hide',hidden:'Hover only'},
+    layouts:{minimal:'Compact',standard:'Standard',wide:'Full width'},
+    languages:{auto:'Follow Codex',en:'English',zh:'中文'},
+    current:'Current', previous:'Previous', earlier:'Earlier',
+    names:{current:'Prediction',previous:'Previous',earlier:'Earlier'},
+    titles:{current:'Current prediction',previous:'Previous prediction',earlier:'Earlier prediction'},
+    switchCurrent:'Show current', switchPrevious:'Show previous',
+    ready:'Ready',none:'None',history:'History',settings:'Settings',content:'Prediction text',
+    empty:'No prediction yet',emptyPrevious:'No previous prediction',
+    back:'Back',expand:'Show more',collapse:'Show less',
+    copy:{idle:'Copy',busy:'Copying…',success:'Copied',error:'Copy failed'},
+    saved:'Local history',days:'Keep for',duration:n=>n===1?'1 day':n+' days',
+    on:'On · Turn off',off:'Off · Turn on',unknown:'Unknown',sync:'Saving…',
+    clear:'Clear this chat',confirm:'Confirm clear',cleared:'History cleared for this chat',
+    unavailable:'History is unavailable in preview mode.',
+    failure:'History unavailable. Check the local connection.',
+    loading:'Loading…',hint:'Select a prediction to view it in full.',
+    noRecords:'No saved predictions or history is off.',newest:'Latest',older:'Older'
+  },
+  zh: {
+    timing:'显示时机',layout:'展示样式',language:'界面语言',
+    timings:{always:'一直常驻',smart:'智能隐藏',hidden:'始终默认隐藏'},
+    layouts:{minimal:'极简',standard:'标准',wide:'同宽'},
+    languages:{auto:'跟随 Codex',en:'English',zh:'中文'},
+    current:'本轮',previous:'上轮',earlier:'较早',
+    names:{current:'本轮预测',previous:'上轮预测',earlier:'较早预测'},
+    titles:{current:'本轮预测',previous:'上轮预测',earlier:'较早预测'},
+    switchCurrent:'切到本轮',switchPrevious:'切到上轮',
+    ready:'就绪',none:'暂无',history:'历史',settings:'设置',content:'预测内容',
+    empty:'暂未收到本轮预测',emptyPrevious:'暂无上轮预测',
+    back:'返回',expand:'展开全文',collapse:'收起全文',
+    copy:{idle:'复制',busy:'复制中',success:'已复制',error:'复制失败'},
+    saved:'本地历史',days:'保留',duration:n=>n+' 天',
+    on:'已开启 · 关闭',off:'已关闭 · 开启',unknown:'状态未知',sync:'同步中…',
+    clear:'清空本线程',confirm:'确认清空',cleared:'本线程历史已清空',
+    unavailable:'一次性预览未连接历史库',failure:'历史不可用，请检查本地连接',
+    loading:'读取中…',hint:'本线程 · 点击查看原文',noRecords:'暂无历史或记录已关闭',
+    newest:'最新记录',older:'更早记录'
+  }
+};
+export const {timings,layouts,languages}=messages.en;
+export function resolveLanguage(choice,tag){
+  if(choice==='zh'||choice==='en')return choice;
+  return /^zh(?:[-_]|$)/i.test(tag?.trim()??'')?'zh':'en';
+}
 export function preferences(storage) {
   function read(key,choices,fallback) {
     try {
@@ -16,19 +62,20 @@ export function preferences(storage) {
     } catch {}
     return fallback;
   }
-  return {timing:read('timing',timings,'always'),layout:read('layout',layouts,'standard')};
+  return {timing:read('timing',timings,'always'),layout:read('layout',layouts,'standard'),
+    language:read('language',languages,'auto')};
 }
 export function concealed(timing,running,open) {
   return !open && (timing==='hidden'||(timing==='smart'&&running));
 }
 
 // Both rectangles use layout viewport coordinates, including when zoomed.
-export function getPlacement(anchor, { width, height, left = 0, top = 0 }, layout='standard', full=false, page='current') {
+export function getPlacement(anchor, { width, height, left = 0, top = 0 }, layout='standard', full=false, page='current', language='zh') {
   const inset = Math.min(10, width / 10);
   const right = left + width - inset;
   const available = width - 2 * inset;
   const wide=layout==='wide';
-  const w = Math.min(layout==='minimal'?76:controlWidth, available);
+  const w = Math.min(layout==='minimal'?76:language==='en'?184:controlWidth, available);
   const pw = Math.min(wide?anchor.width:panelWidth, available);
   const x = clamp(anchor.right - w, left + inset, right - w);
   // Clamping the sheet separately keeps the button still near the left edge.
@@ -84,37 +131,28 @@ export function reducePanel(state, event) {
 const styles = `
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
+  /* The menu tokens inherit through the shadow host. Use Codex's explicit
+     scheme even when the OS preference is the opposite. */
+  :host-context([data-theme="light"]) .surface {color-scheme:light}
+  :host-context([data-theme="dark"]) .surface {color-scheme:dark}
   .surface {
-    --paper: #fff;
-    --ink: #263333;
-    --soft: #667470;
-    --line: #dce3e1;
-    --rule: #e9eeed;
-    --accent: #08776d;
-    --wash: #eaf6f3;
-    --hover: #f5f9f8;
-    --error: #aa4336;
-    --shadow: 0 8px 30px #192e2c14, 0 2px 6px #192e2c0a;
     color-scheme: light dark;
+    --paper: var(--color-token-dropdown-background, var(--app-color-background-elevated-secondary-opaque, light-dark(#fff,#2d2d2d)));
+    --ink: var(--color-token-dropdown-foreground, var(--color-token-text-primary, light-dark(#0d0d0d,#fff)));
+    --soft: var(--color-token-text-secondary, light-dark(#606060,#bababa));
+    --line: var(--color-token-input-border, light-dark(#0002,#fff3));
+    --rule: var(--color-token-border-default, light-dark(#00000014,#ffffff18));
+    --brand: var(--codex-theme-accent-color, var(--color-text-accent, light-dark(#0169cc,#339cff)));
+    --accent: color-mix(in srgb, var(--brand) 57%, var(--ink));
+    --wash: color-mix(in srgb, var(--brand) 13%, var(--paper));
+    --hover: var(--color-token-interactive-bg-secondary-hover, light-dark(#0000000d,#ffffff14));
+    --error: var(--color-token-error-foreground, light-dark(#b42318,#ff918c));
+    --shadow: var(--shadow-dropdown-overlay, 0 8px 24px -4px light-dark(#0002,#0006));
     color: var(--ink);
     font: 13px/1.5 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
     user-select: none;
     -webkit-user-select: none;
     container-type: inline-size;
-  }
-  @media (prefers-color-scheme: dark) {
-    .surface {
-      --paper: #222827;
-      --ink: #e5ecea;
-      --soft: #a3b1ae;
-      --line: #424c49;
-      --rule: #353e3b;
-      --accent: #79d8c6;
-      --wash: #203f39;
-      --hover: #2b3432;
-      --error: #ffa699;
-      --shadow: 0 8px 32px #0004, 0 2px 6px #0002;
-    }
   }
   button {
     appearance: none;
@@ -145,12 +183,12 @@ const styles = `
     background: var(--paper);
     border-color: var(--line);
     border-radius: 10px;
-    box-shadow: 0 2px 6px #1423210d, 0 1px 2px #14232108;
+    box-shadow: var(--shadow-popover-overlay, 0 2px 6px #0001);
     overflow: hidden;
   }
-  .toggle:hover, .toggle[aria-expanded=true] { background: var(--hover); }
+  .toggle:hover { background: linear-gradient(var(--hover),var(--hover)),var(--paper); }
   .toggle[aria-expanded=true] { border-color: var(--accent); }
-  .icon-mark { color: var(--accent); }
+  .icon-mark { color: var(--ink); }
   .availability {
     display: inline-flex;
     gap: 5px;
@@ -198,6 +236,7 @@ const styles = `
     background: var(--wash);
   }
   .copy:hover:enabled { border-color: currentColor; }
+  .surface:lang(en) .copy { width: 112px; }
   .copy:disabled { background: var(--hover); color: var(--soft); cursor: default; }
   .copy[data-status=error] { background: var(--hover); color: var(--error); }
   .copy[data-status=busy] { cursor: progress; }
@@ -212,7 +251,7 @@ const styles = `
     overflow: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
-    scrollbar-color: var(--line) transparent;
+    scrollbar-color: var(--color-token-scrollbar-slider-background,var(--line)) transparent;
     font-size: 15px;
     line-height: 1.7;
   }
@@ -233,6 +272,12 @@ const styles = `
   }
   @container (max-width: 154px) {
     .toggle .icon-mark { display: none; }
+  }
+  @container (max-width: 173px) {
+    .toggle:lang(en) .icon-mark {display:none}
+  }
+  @container (max-width: 142px) {
+    .toggle:lang(en) .name {display:none}
   }
   @container (max-width: 128px) {
     .toggle .icon-arrow { display: none; }
@@ -256,23 +301,36 @@ const styles = `
   .foot {flex:none;border-top:1px solid var(--rule)}
   .foot .copy,.bar [data-action=settings] {margin-left:auto}
   button:not(.copy,.toggle) {min-height:28px;padding:2px 7px}
-  button:hover:enabled,button[aria-pressed=true] {background:var(--wash);color:var(--accent)}
+  button:not(.toggle,.copy):hover:enabled {background:var(--hover)}
+  button[aria-pressed=true],button[aria-pressed=true]:hover:enabled {background:var(--wash);color:var(--accent)}
   .settings,.records {min-height:0;overflow:auto;overscroll-behavior:contain;padding:5px}
   .records {flex:1}
   .group {flex-wrap:wrap}
+  .group > span {color:var(--soft);min-width:5em}
+  .surface:lang(en) .group > span {min-width:6.5em}
   .records button {width:100%;display:block;text-align:left;text-overflow:ellipsis;overflow:hidden}
   .wide [data-content] {padding:9px 14px;line-height:25px}
   [data-content] {cursor:text;touch-action:pan-y}
-  ::highlight(cpa-selection) {background:#68a6e980;color:inherit}
+  ::highlight(cpa-selection) {background:color-mix(in srgb,var(--brand) 34%, transparent);color:inherit}
   .note {color:var(--soft);padding:4px 8px}
   .gear {font-size:17px}
   .sheet {overflow:auto;overscroll-behavior:contain}
+  .settings,.records {scrollbar-width:thin}
+  .settings .note:empty {display:none}
   .short :is(.settings,.records,[data-content],.empty) {flex:none;min-height:60px;max-height:120px}
+  @container (max-width: 368px) {
+    .group {padding:3px 5px;gap:2px}
+    .group > span {flex-basis:100%;padding-inline:4px;font-size:12px}
+    .group button {padding-inline:5px}
+    .foot {flex-wrap:wrap}
+    .surface:lang(en) .copy {width:92px}
+    .surface:lang(en) .copy svg {display:none}
+  }
   @container (max-width: 200px) {
     .bar,.foot {padding:3px;gap:1px;flex-wrap:wrap}
     button:not(.copy,.toggle) {padding:1px 3px}
     .copy svg {display:none}
-    .copy {width:62px}
+    .copy,.surface:lang(en) .copy {width:auto;min-width:62px}
   }
 `;
 
@@ -284,7 +342,6 @@ const paths = {
   error: 'M10 2a8 8 0 1 0 0 16 8 8 0 1 0 0-16ZM10 6v5m0 3v.1',
   lines: 'M2 5h12M2 10h16M2 15h7m3 0h1',
 };
-const labels = { idle: '复制', busy: '复制中', success: '已复制', error: '复制失败' };
 
 export function mountPanel(options) {
   const {anchor,widthAnchor}=options;
@@ -323,17 +380,17 @@ export function mountPanel(options) {
   }
 
   element(root, 'style', {}, styles);
-  const surface = element(root, 'div', { class: 'surface', lang: 'zh-CN' });
+  const surface = element(root, 'div', { class: 'surface' });
   const toggle = element(surface, 'button', {
     type: 'button', class: 'toggle', 'data-action': 'toggle',
-    'aria-controls': 'prediction', 'aria-describedby': 'availability', 'aria-label': '本轮预测',
+    'aria-controls': 'prediction', 'aria-describedby': 'availability',
   });
   icon(toggle, 'mark', 18);
-  const name=element(toggle, 'span', { class: 'name' }, '本轮预测');
+  const name=element(toggle, 'span', { class: 'name' });
   const availability = element(toggle, 'span', { class: 'availability', id: 'availability' });
   const arrow = icon(toggle, 'arrow', 14);
   const sheet = element(surface, 'section', {
-    id: 'prediction', class: 'sheet', 'aria-label': '本轮预测',
+    id: 'prediction', class: 'sheet',
   });
   const bar = element(sheet, 'div', { class: 'bar' });
   function action(parent,id,label,fn) {
@@ -341,21 +398,20 @@ export function mountPanel(options) {
     button.addEventListener('click',()=>{if(!destroyed)fn()});
     return button;
   }
-  const current=action(bar,'current','本轮',()=>show('current'));
-  const historyButton=action(bar,'history','历史',()=>show('history'));
+  const current=action(bar,'current','',()=>show('current'));
+  const historyButton=action(bar,'history','',()=>show('history'));
   const gear=action(bar,'settings','⚙',()=>show('settings'));
   gear.className='gear';
-  gear.setAttribute('aria-label','设置');
   const settings=element(sheet,'div',{class:'settings'});
   const records=element(sheet,'div',{class:'records'});
-  const content=element(sheet,'div',{'data-content':'',tabindex:'0',dir:'auto',role:'region','aria-label':'预测内容'});
+  const content=element(sheet,'div',{'data-content':'',tabindex:'0',dir:'auto',role:'region'});
   const empty=element(sheet,'div',{class:'empty'});
   icon(empty,'lines',26);
   const message=element(empty,'span');
   const foot=element(sheet,'div',{class:'foot'});
-  const back=action(foot,'back','返回',()=>show(page==='detail'?'history':returnTo));
-  const previousLabel=element(foot,'span',{class:'ready'},'上轮');
-  const expand=action(foot,'expand','展开全文',()=>{full=!full;position()});
+  const back=action(foot,'back','',()=>show(page==='detail'?'history':returnTo));
+  const previousLabel=element(foot,'span',{class:'ready'});
+  const expand=action(foot,'expand','',()=>{full=!full;position()});
   const copyButton=action(foot,'copy','',onCopy);
   copyButton.className='copy';
   const copyIcon=icon(copyButton,'copy',15);
@@ -365,31 +421,31 @@ export function mountPanel(options) {
   let storage;
   try{storage=win.localStorage}catch{}
   const prefs=preferences(storage);
-  const choices=[];
-  function group(label){
-    const row=element(settings,'div',{class:'group',role:'group','aria-label':label});
-    element(row,'span',{},label);
+  const choices=[],groups=[];
+  function group(key){
+    const row=element(settings,'div',{class:'group',role:'group'});
+    groups.push({key,row,label:element(row,'span',{})});
     return row;
   }
-  function choice(row,key,value,label,fn){
-    const button=action(row,key+'-'+value,label,fn);
+  function choice(row,key,value,fn){
+    const button=action(row,key+'-'+value,'',fn);
     choices.push({button,key,value});
   }
-  for(const [key,label,values] of [['timing','显示时机',timings],['layout','展示样式',layouts]]){
-    const row=group(label);
-    for(const [value,title] of Object.entries(values)){
-      choice(row,key,value,title,()=>{
+  for(const [key,values] of Object.entries({timing:timings,layout:layouts,language:languages})){
+    const row=group(key);
+    for(const value of Object.keys(values)){
+      choice(row,key,value,()=>{
         prefs[key]=value;
         try{storage?.setItem('cpa.'+key,value)}catch{}
         render();
       });
     }
   }
-  const historyPrefs=group('本地历史');
+  const historyPrefs=group('saved');
   const enabled=action(historyPrefs,'enabled','',()=>configure('enabled',!config.enabled));
-  const retention=group('保留');
-  for(const days of [1,7,30,90])choice(retention,'days',days,days+' 天',()=>configure('days',days));
-  const clear=action(historyPrefs,'clear','清空本线程',()=>{
+  const retention=group('days');
+  for(const days of [1,7,30,90])choice(retention,'days',days,()=>configure('days',days));
+  const clear=action(historyPrefs,'clear','',()=>{
     if(!confirmClear){confirmClear=true;render();return}
     configure('clear');
   });
@@ -400,10 +456,32 @@ export function mountPanel(options) {
   let older=false, suppressClick=false, readerScroll=null;
   let config=null, confirmClear=false, pendingAction=null, notice='', revision=0;
   let timer, destroyed=false, watching=false, full=false, drag, selection;
-  let strip, previewing=false, waitForExit=false, leaveTimer;
+  let previewing=false, leaveTimer;
   const viewport=win.visualViewport;
-  const unavailable='一次性预览未连接历史库';
-  const failure='历史不可用，请检查本地连接';
+  let language,t,dates;
+  const historyLabels=new Map();
+  function localize(){
+    const next=resolveLanguage(prefs.language,doc.documentElement?.lang);
+    if(language===next)return;
+    language=next;
+    t=messages[next];
+    const locale=next==='zh'?'zh-CN':'en';
+    surface.setAttribute('lang',locale);
+    dates=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'medium'});
+    historyButton.textContent=t.history;
+    gear.setAttribute('aria-label',t.settings);
+    gear.setAttribute('title',t.settings);
+    content.setAttribute('aria-label',t.content);
+    back.textContent=t.back;
+    for(const {key,row,label} of groups){
+      row.setAttribute('aria-label',t[key]);
+      label.textContent=t[key];
+    }
+    for(const {button,key,value} of choices){
+      button.textContent=key==='days'?t.duration(value):t[key+'s'][value];
+    }
+    for(const [node,label] of historyLabels)node.textContent=label();
+  }
   function syncWatch(){
     if(destroyed)return;
     const active=state.open&&!options.running&&!original&&!doc.hidden&&host.style.display!=='none';
@@ -422,12 +500,7 @@ export function mountPanel(options) {
     const {toggle:button,panel,down,visible}=getPlacement(bounds,{
       width:viewport?.width??win.innerWidth,height:viewport?.height??win.innerHeight,
       left:viewport?.offsetLeft,top:viewport?.offsetTop
-    },prefs.layout,full,page);
-    strip=visible&&prefs.layout==='wide' ? {
-      left: panel.x, right: panel.x+panel.width,
-      top: down ? bounds.bottom : button.y-gap,
-      bottom: down ? button.y+button.height+gap : bounds.top
-    } : null;
+    },prefs.layout,full,page,language);
     const set=(key,value)=>host.style.setProperty(key,value,'important');
     set('display',visible?'block':'none');
     set('left',button.x+'px');
@@ -445,7 +518,7 @@ export function mountPanel(options) {
     sheet.classList.toggle('short',panel.height<146);
     arrow.classList.toggle('reverse',state.open!==down);
     expand.hidden=prefs.layout!=='wide'||!state.text||(!full&&content.scrollHeight<=content.clientHeight+1);
-    expand.textContent=full?'收起全文':'展开全文';
+    expand.textContent=full?t.collapse:t.expand;
     syncWatch();
   }
 
@@ -455,20 +528,22 @@ export function mountPanel(options) {
 
   function render(){
     if(destroyed)return;
+    localize();
     const {open,status,text}=state;
     const saving=pendingAction!==null;
     const prior=options.running||!!pinned;
     const reading=page==='current'||page==='detail';
     surface.className='surface '+prefs.layout+(concealed(prefs.timing,options.running,open)?' concealed':'');
     toggle.setAttribute('aria-expanded',String(open));
-    const sourceLabel=pinned&&older?'较早':prior?'上轮':'本轮';
-    name.textContent=sourceLabel+'预测';
-    previousLabel.textContent=sourceLabel;
-    toggle.setAttribute('aria-label',name.textContent);
-    const prefix=prior&&prefs.layout==='minimal'?sourceLabel:'';
-    availability.textContent=prefix+((original||pinned)?'就绪':'暂无');
+    const source=pinned&&older?'earlier':prior?'previous':'current';
+    name.textContent=t.names[source];
+    previousLabel.textContent=t[source];
+    toggle.setAttribute('aria-label',t.titles[source]);
+    sheet.setAttribute('aria-label',page==='settings'?t.settings:page==='current'?t.titles[source]:t.history);
+    const prefix=language==='zh'&&prior&&prefs.layout==='minimal'?t[source]:'';
+    availability.textContent=prefix+((original||pinned)?t.ready:t.none);
     availability.classList.toggle('ready',!!(original||pinned));
-    current.textContent=(pinned?'切到':'')+(options.running?'上轮':'本轮');
+    current.textContent=options.running?(pinned?t.switchPrevious:t.previous):(pinned?t.switchCurrent:t.current);
     current.setAttribute('aria-pressed',String(page==='current'&&!pinned));
     historyButton.setAttribute('aria-pressed',String(page==='history'||page==='detail'));
     gear.setAttribute('aria-pressed',String(page==='settings'));
@@ -479,7 +554,7 @@ export function mountPanel(options) {
     previousLabel.hidden=page!=='current'||!prior;
     back.hidden=reading&&page!=='detail';
     empty.hidden=!reading||!!text;
-    message.textContent=prior?'暂无上轮预测':'暂未收到本轮预测';
+    message.textContent=prior?t.emptyPrevious:t.empty;
     content.hidden=!reading||!text;
     // Settings hide the reader. Keep the same text node and scroll offset
     // unless the underlying snapshot changes or its permission is revoked.
@@ -496,17 +571,17 @@ export function mountPanel(options) {
     copyButton.setAttribute('aria-disabled',String(copyButton.disabled||status==='busy'));
     copyButton.dataset.status=status;
     copyIcon.firstChild.setAttribute('d',paths[status]??paths.copy);
-    copyLabel.textContent=awaitingRetention()?'同步中…':labels[status];
-    live.textContent=status==='success'||status==='error'?labels[status]:'';
+    copyLabel.textContent=awaitingRetention()?t.sync:t.copy[status];
+    live.textContent=status==='success'||status==='error'?t.copy[status]:'';
     for(const {button,key,value} of choices){
       button.setAttribute('aria-pressed',String((config?.[key]??prefs[key])===value));
       if(key==='days')button.disabled=saving||!config;
     }
     retention.hidden=historyPrefs.hidden=!options.archive;
-    enabled.textContent=saving?'同步中…':config?(config.enabled?'已开启 · 关闭':'已关闭 · 开启'):'状态未知';
+    enabled.textContent=saving?t.sync:config?(config.enabled?t.on:t.off):t.unknown;
     enabled.disabled=clear.disabled=saving||!config;
-    clear.textContent=confirmClear?'确认清空':'清空本线程';
-    note.textContent=options.archive?notice:unavailable;
+    clear.textContent=confirmClear?t.confirm:t.clear;
+    note.textContent=options.archive?(t[notice]??''):t.unavailable;
     position();
     if(reading&&readerScroll!==null){
       content.scrollTop=readerScroll;
@@ -542,28 +617,37 @@ export function mountPanel(options) {
       const result=await options.archive(action,value);
       if(destroyed)return;
       config=result;
-      if(action==='clear')notice='本线程历史已清空';
+      if(action==='clear')notice='cleared';
     }catch{
       config=null;
-      notice=failure;
+      notice='failure';
     }finally{pendingAction=null;render()}
+  }
+  function clearRecords(){
+    historyLabels.clear();
+    records.replaceChildren();
+  }
+  function historyLabel(node,label){
+    historyLabels.set(node,label);
+    node.textContent=label();
   }
   async function list(cursor=0){
     const id=++revision;
-    records.replaceChildren();
-    const info=element(records,'div',{class:'note'},options.archive?'读取中…':unavailable);
+    clearRecords();
+    const info=element(records,'div',{class:'note'});
+    historyLabel(info,()=>options.archive?t.loading:t.unavailable);
     if(!options.archive)return;
     try{
       const {rows,more}=await options.archive('list',cursor);
       if(destroyed||id!==revision)return;
-      info.textContent=rows.length?'本线程 · 点击查看原文':'暂无历史或记录已关闭';
-      if(cursor)action(records,'newest','最新记录',()=>list());
+      historyLabel(info,()=>rows.length?t.hint:t.noRecords);
+      if(cursor)historyLabel(action(records,'newest','',()=>list()),()=>t.newest);
       for(const row of rows){
-        action(records,'record',new Date(row.received).toLocaleString()+' · '+row.text.slice(0,90),
-          ()=>{detail=row;show('detail')});
+        const button=action(records,'record','',()=>{detail=row;show('detail')});
+        historyLabel(button,()=>dates.format(row.received)+' · '+row.text.slice(0,90));
       }
-      if(more)action(records,'older','更早记录',()=>list(rows.at(-1).id));
-    }catch{if(id===revision)info.textContent=failure}
+      if(more)historyLabel(action(records,'older','',()=>list(rows.at(-1).id)),()=>t.older);
+    }catch{if(!destroyed&&id===revision)historyLabel(info,()=>t.failure)}
   }
   function show(next){
     if(next==='settings'&&page!=='settings'){
@@ -575,7 +659,7 @@ export function mountPanel(options) {
     clearSelection();
     refreshText();
     if(page==='history')list();
-    else records.replaceChildren();
+    else clearRecords();
     if(page==='settings'&&!config)configure('settings');
   }
   async function onCopy(){
@@ -587,10 +671,12 @@ export function mountPanel(options) {
       timer=win.setTimeout(()=>dispatch({type:'clear'}),2400);
     }
   }
-  function pinPreview(){
-    if(!previewing)return;
+  function cancelClose(){
     win.clearTimeout(leaveTimer);
     leaveTimer=undefined;
+  }
+  function pinPreview(){
+    cancelClose();
     previewing=false;
   }
   function closePreviewSoon(){
@@ -598,21 +684,13 @@ export function mountPanel(options) {
     leaveTimer=win.setTimeout(()=>{
       leaveTimer=undefined;
       if(previewing&&!destroyed&&state.open)onToggle();
-      waitForExit=false;
     },300);
   }
-  // Use the cached geometry and a passive listener. A transparent overlay
-  // here would intercept clicks on the final lines of the conversation.
-  function trackPointer(e){
-    if(!strip||e.pointerType==='touch'||e.buttons)return;
-    const inside=e.clientX>=strip.left&&e.clientX<strip.right&&
-      e.clientY>=strip.top&&e.clientY<strip.bottom;
-    if(!inside)waitForExit=false;
-    if(previewing){
-      if(!inside&&e.target!==host)return closePreviewSoon();
-      win.clearTimeout(leaveTimer);
-      leaveTimer=undefined;
-    }else if(inside&&!state.open&&!waitForExit&&concealed(prefs.timing,options.running,false)){
+  // Only the button starts a preview. Crossing the gap to the sheet
+  // briefly leaves the surface, so re-entry cancels the pending close.
+  function previewOnButton(e){
+    if(prefs.layout==='wide'&&e.pointerType!=='touch'&&!e.buttons&&
+       concealed(prefs.timing,options.running,state.open)){
       previewing=true;
       dispatch({type:'toggle'});
     }
@@ -621,7 +699,6 @@ export function mountPanel(options) {
     pinPreview();
     if(!dispatch({type:'toggle'}))return;
     if(!state.open){
-      waitForExit=!!strip;
       detail=null;pinned=null;show('current');
     }
   }
@@ -685,8 +762,9 @@ export function mountPanel(options) {
   for(const key of ['click','pointerup','mouseup'])root.addEventListener(key,e=>e.stopPropagation());
   toggle.addEventListener('click',activateToggle);
   root.addEventListener('focusin',pinPreview);
-  doc.addEventListener('pointermove',trackPointer,{capture:true,passive:true});
-  doc.addEventListener('pointerleave',closePreviewSoon);
+  toggle.addEventListener('pointerenter',previewOnButton);
+  surface.addEventListener('pointerenter',cancelClose);
+  surface.addEventListener('pointerleave',closePreviewSoon);
   win.addEventListener('blur',closePreviewSoon);
   doc.addEventListener('visibilitychange',syncWatch);
   win.addEventListener('resize',position);
@@ -694,6 +772,10 @@ export function mountPanel(options) {
   viewport?.addEventListener('resize',position);
   viewport?.addEventListener('scroll',position);
   const observer=win.ResizeObserver&&new win.ResizeObserver(position);
+  const localeObserver=win.MutationObserver&&new win.MutationObserver(()=>{
+    if(prefs.language==='auto')render();
+  });
+  localeObserver?.observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
   observer?.observe(anchor);
   if(widthAnchor&&widthAnchor!==anchor)observer?.observe(widthAnchor);
   doc.body.append(host);
@@ -717,7 +799,7 @@ export function mountPanel(options) {
         if(returnTo==='detail')returnTo='history';
         if(page==='detail')page='history';
       }
-      records.replaceChildren();
+      clearRecords();
       refreshText();
       if(page==='history')list();
     },
@@ -741,33 +823,35 @@ export function mountPanel(options) {
       if(page==='history'&&!records.querySelector('button'))list();
       if(page==='settings')configure('settings');
     },
-    archiveError(){notice=failure;render()},
+    archiveError(){notice='failure';render()},
     reset(){
-      pinPreview();waitForExit=false;
+      pinPreview();
       original=pinned=detail=null;
       page='current';revision++;
-      records.replaceChildren();
+      clearRecords();
       dispatch({type:'reset'});
     },
     destroy(){
       if(destroyed)return;
       destroyed=true;
       pinPreview();
-      doc.removeEventListener('pointermove',trackPointer,true);
-      doc.removeEventListener('pointerleave',closePreviewSoon);
+      toggle.removeEventListener('pointerenter',previewOnButton);
+      surface.removeEventListener('pointerenter',cancelClose);
+      surface.removeEventListener('pointerleave',closePreviewSoon);
       win.removeEventListener('blur',closePreviewSoon);
       clearSelection();
       doc.removeEventListener('visibilitychange',syncWatch);
       if(watching)options.watch?.(false);
       win.clearTimeout(timer);
       observer?.disconnect();
+      localeObserver?.disconnect();
       win.removeEventListener('resize',position);
       win.removeEventListener('scroll',position,true);
       viewport?.removeEventListener('resize',position);
       viewport?.removeEventListener('scroll',position);
       host.remove();
       content.textContent='';
-      records.replaceChildren();
+      clearRecords();
       original=pinned=detail=null;
       state=null;
     }

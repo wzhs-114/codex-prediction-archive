@@ -1,6 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getPlacement, reducePanel } from './prediction-panel.mjs';
+import { getPlacement, reducePanel, preferences, resolveLanguage } from './prediction-panel.mjs';
+
+test('auto respects the Codex document language and otherwise defaults to English',()=>{
+  for(const tag of [undefined,'','fr','en-US','zhx','ja-JP'])assert.equal(resolveLanguage('auto',tag),'en');
+  for(const tag of ['zh','zh-CN','zh-Hans','zh-TW','ZH_hant_HK'])assert.equal(resolveLanguage('auto',tag),'zh');
+  assert.equal(resolveLanguage('en','zh-CN'),'en');
+  assert.equal(resolveLanguage('zh','en-US'),'zh');
+});
+
+test('invalid or blocked preference storage preserves the automatic language default',()=>{
+  for(const storage of [undefined,{getItem:()=> 'bad'},{getItem:()=>{throw Error()}}]){
+    assert.deepEqual(preferences(storage),{timing:'always',layout:'standard',language:'auto'});
+  }
+});
 
 const desktop = { width: 1280, height: 800 };
 const composer = { top: 620, bottom: 780, right: 920 };

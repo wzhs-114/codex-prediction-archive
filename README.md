@@ -8,7 +8,7 @@ When you start typing, a suggestion in the composer can disappear. This unoffici
 
 **Source preview · 0.2.0-rc.1 · Windows**
 
-The panel currently uses Simplified Chinese. No custom desktop theme is required. It only displays predictions the client has already received. It never requests a new prediction, inserts text into your draft, or sends a message.
+The panel follows Codex's light or dark theme. It uses English by default and switches to Simplified Chinese when Codex is in Chinese. No custom desktop theme is required. It only displays predictions the client has already received. It never requests a new prediction, inserts text into your draft, or sends a message.
 
 ![The full-width prediction panel shows a sample suggestion above a separate, unchanged draft](docs/panel.png)
 
@@ -54,10 +54,11 @@ Detach before switching modes. Use **Ctrl+C** in the archive terminal to stop it
 
 ## Using the panel
 
-- **本轮预测** opens the current suggestion. **就绪** means a suggestion is available. While Codex is responding, **上轮** identifies a previous suggestion. A blank panel can simply mean that no matching suggestion has arrived.
-- **复制** or a click on the text copies the full suggestion. Drag to select text without triggering a copy. Use **历史** to browse saved entries for this thread.
+- **Prediction** opens the current suggestion. **Ready** means a suggestion is available. While Codex is responding, **Previous** identifies a previous suggestion. A blank panel can simply mean that no matching suggestion has arrived.
+- **Copy** or a click on the text copies the full suggestion. Drag to select text without triggering a copy. Use **History** to browse saved entries for this thread.
 - **⚙** opens settings. Pick a visibility rule (always visible, hide during replies, or reveal on hover) independently of the layout (minimal, standard, or composer width). The choices take effect immediately.
-- The control stays at the upper right in all layouts. In full-width mode, move the pointer just above any part of the composer's top edge to preview a hidden prediction. Click the control to keep the panel open. You can also use **Tab**, **Enter** and **Esc**.
+- Under **Language**, choose **Follow Codex**, **English** or **中文**. The panel saves this preference locally and leaves prediction text unchanged.
+- The control stays at the upper right in all layouts. Only hovering over the button reveals a hidden control. In full-width mode this also previews the prediction. Click the control to keep the panel open. You can also use **Tab**, **Enter** and **Esc**.
 - Settings fit their contents. History scrolls inside the panel. Only expanding a long prediction uses the full available height.
 
 ## Privacy
@@ -67,7 +68,7 @@ Preview mode stores only display preferences in the app’s local storage. Archi
 The database keeps hashed identity, host/thread and turn keys, timestamps, settings and the first recorded suggestion per turn. The companion does not read your draft, conversation transcript, login credentials or the official client database. It communicates with the specified loopback endpoint. Treat suggestions as untrusted text.
 
 - Recording and retention settings apply to the current account and user. Retention options are **1, 7, 30 or 90 days**. Expiry runs when the database is opened, during access and periodically while the companion runs.
-- Disabling recording keeps existing records. To remove the current thread’s history, choose **清空本线程** and confirm. This leaves the desktop cache untouched. To prevent later reads from recording an available suggestion again, disable recording before clearing.
+- Disabling recording keeps existing records. To remove the current thread’s history, choose **Clear this chat** and confirm. This leaves the desktop cache untouched. To prevent later reads from recording an available suggestion again, disable recording before clearing.
 
 ## Preview limits
 
@@ -88,7 +89,7 @@ Source available under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE). Secti
 
 **草稿已经写到一半，还想看看刚才那条灰字建议？** Codex Prediction Archive 把客户端已经收到的预测放在输入框上方。你可以读完继续写，点击复制，或开启本地历史，稍后回到同一线程查阅。
 
-当前发布的是 **Windows 源码预览版 0.2.0-rc.1**。面板使用简体中文，可独立运行，无需安装罗德岛等主题。它只展示客户端自然收到的预测，不请求额外生成，不自动填入草稿，也不代你发送消息。上图使用真实面板，建议和草稿均为合成示例。
+当前发布的是 **Windows 源码预览版 0.2.0-rc.1**。面板跟随 Codex 的深浅色主题，默认英文，识别到中文界面后使用简体中文。可独立运行，无需安装罗德岛等主题。它只展示客户端自然收到的预测，不请求额外生成，不自动填入草稿，也不代你发送消息。上图使用真实面板，建议和草稿均为合成示例。
 
 ### 离线体验
 
@@ -133,7 +134,8 @@ $port = Read-Host '本机 Codex 测试端口'
 - 点击「本轮预测」查看原文。「就绪」表示已有可读建议。回答进行时，「上轮」表示正在查看上一轮的内容。未收到符合条件的预测时，面板会留空。
 - 点击正文或「复制」复制完整原文。拖选文字不会触发整段复制。「历史」用于查阅当前线程的记录。
 - 点右上角齿轮，将「一直常驻、智能隐藏、始终默认隐藏」与「极简、标准、同宽」自由组合。设置即时生效。智能隐藏只在回答进行时默认收起。
-- 三种样式的按钮都在输入框右上方。同宽模式下，按钮隐藏时从输入框上沿任意位置向上移即可预览。移出后约 0.3 秒收起，点击右上方的预测按钮可固定展开。也可以用 **Tab** 聚焦、**Enter** 展开、**Esc** 收起。
+- 在「界面语言」里选「跟随 Codex」「English」或「中文」。选择保存在本机，预测原文保持不变。
+- 三种样式的按钮都在输入框右上方。隐藏时只有移到按钮本身才会唤出。同宽模式下悬停还会预览预测，移出后约 0.3 秒收起，点击按钮可固定展开。也可以用 **Tab** 聚焦、**Enter** 展开、**Esc** 收起。
 - 设置页按内容调整高度，历史记录在面板内滚动。只有点开长预测的「展开全文」才会使用全部可用高度。
 
 ### 数据与隐私

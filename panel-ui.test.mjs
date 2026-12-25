@@ -37,6 +37,7 @@ function fixture(){
   const localStorage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
   const win=Object.assign(new EventTarget(),{innerWidth:960,innerHeight:760,localStorage,setTimeout,clearTimeout});
   const doc=Object.assign(new EventTarget(),{defaultView:win,body:new Element('body'),
+    documentElement:{lang:'zh-CN'},
     createElement:t=>new Element(t),createElementNS:(_,t)=>new Element(t)});
   const anchor={ownerDocument:doc,getBoundingClientRect:()=>({left:120,right:780,width:660,top:600,bottom:740})};
   const get=k=>doc.body.firstChild.shadowRoot.find(k);
@@ -54,7 +55,7 @@ test('mounted 3×3 settings survive remount, run/idle, expand, direct copy, drag
     const original='  <b>纯文本</b>\r\n第二行  ';
     for(const timing in timings)for(const layout in layouts){
       click('toggle');click('settings');click('timing-'+timing);click('layout-'+layout);
-      assert.deepEqual(preferences(localStorage),{timing,layout});
+      assert.deepEqual(preferences(localStorage),{timing,layout,language:'auto'});
       assert.ok(!get('surface').className.includes('concealed'));
       click('back');click('toggle');
       panel.destroy();panel=mountPanel(options);
@@ -183,7 +184,7 @@ function desktopEnvironment(t,r){
     window:r.doc.defaultView,document:r.doc,
     MutationObserver:class {
       constructor(fn){observe=fn}
-      observe(_,options){filter=options.attributeFilter}
+      observe(target,options){if(target===r.doc.body)filter=options.attributeFilter}
       disconnect(){observe=null}
     },
     requestAnimationFrame:fn=>{frame=fn;return 1},

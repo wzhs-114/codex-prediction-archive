@@ -8,7 +8,7 @@ try{
   const page=await browser.newPage({serviceWorkers:'block',viewport:{width:850,height:740}});
   page.setDefaultTimeout(4000);
   await page.route('**/*',route=>route.request().url()==='https://fixture.invalid/'
-    ?route.fulfill({contentType:'text/html',body:`<!DOCTYPE html><meta charset=utf-8>
+    ?route.fulfill({contentType:'text/html',body:`<!DOCTYPE html><html lang="zh-CN"><meta charset=utf-8>
     <style>body{margin:0;height:1300px}#editor{position:fixed;bottom:12px;left:10%;width:80%;
     height:90px;overflow:auto;border:1px solid;box-sizing:border-box}</style>
     <div id="editor" contenteditable="true"></div>`})
@@ -120,6 +120,7 @@ try{
   await page.evaluate(()=>panel.destroy());
   assert.equal(await toggle.count(),0);
   await checkWidePanel(page,act);
+  await checkLanguageAndTheme(page,act);
   console.log('Standalone panel UI passed');
 }finally{await browser.close()}
 
@@ -152,10 +153,14 @@ async function checkWidePanel(page,act){
   assert.ok(insets.every(px=>px>=6),'running label clips the icons');
   assert.equal(start.x+start.width,1319);
   assert.equal(await opacity(),'0');
-  // Approach from the actual composer, without knowing where the button is.
-  for(const x of [190,745,1280]){
-    await page.mouse.move(x,925);
-    await page.mouse.move(x,915);
+  // Traversing the conversation or the gap must never trigger a preview.
+  for(const [x,y] of [[190,893],[745,893],[1149,893],[1280,915],[1280,871]]){
+    await page.mouse.move(x,y);
+    assert.equal(await opacity(),'0','only the button should reveal a hidden preview');
+    assert.equal(await sheet.isVisible(),false);
+  }
+  for(const x of [1170,1280]){
+    await page.mouse.move(x,893);
     await sheet.waitFor({state:'visible'});
     assert.equal(await page.locator('[data-content]').innerText(),'上一轮建议');
     await page.mouse.move(x,865,{steps:10});
@@ -189,5 +194,81 @@ async function checkWidePanel(page,act){
   assert.ok(await page.locator('.records').evaluate(r=>r.scrollHeight>r.clientHeight));
   await act('record').last().click();
   assert.equal(await page.locator('[data-content]').innerText(),'record 9');
+  await page.evaluate(()=>panel.destroy());
+}
+
+async function checkLanguageAndTheme(page,act){
+  await page.emulateMedia({colorScheme:'light'});
+  await page.evaluate(()=>{
+    localStorage.clear();
+    document.documentElement.lang='';
+    document.documentElement.dataset.theme='dark';
+    const anchor=document.querySelector('#editor');
+    window.calls=0;
+    window.create=()=>{
+      window.panel=mountPanel({anchor,copy:async s=>window.lastCopy=s,
+        archive:async action=>{
+          if(action==='list'){
+            window.calls++;
+            return {rows:[{text:'原文 Draft',received:1700000000000}],more:true};
+          }
+          return {enabled:true,days:30};
+        }});
+      panel.update({text:'原文 Draft'});
+    };
+    window.create();
+  });
+  const surface=page.locator('.surface'),sheet=page.locator('.sheet');
+  const lang=()=>surface.getAttribute('lang');
+  const bg=()=>sheet.evaluate(el=>getComputedStyle(el).backgroundColor);
+  const setLang=l=>page.evaluate(l=>{document.documentElement.lang=l},l);
+  const toggle=act('toggle');
+  assert.equal(await lang(),'en');
+  assert.ok(await toggle.evaluate(t=>{
+    const b=t.getBoundingClientRect();
+    return t.querySelector('.icon-mark').getBoundingClientRect().left>=b.left+6&&
+      t.querySelector('.icon-arrow').getBoundingClientRect().right<=b.right-6;
+  }));
+  await toggle.click();
+  assert.equal(await act('history').innerText(),'History');
+  assert.equal(await surface.evaluate(el=>getComputedStyle(el).colorScheme),'dark');
+  const dark=await bg();
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.evaluate(()=>document.documentElement.dataset.theme='light');
+  assert.notEqual(await bg(),dark);
+  await page.evaluate(()=>document.body.style.setProperty('--color-token-dropdown-background','#eceef0'));
+  assert.equal(await bg(),'rgb(236, 238, 240)');
+  await act('history').click();
+  await act('record').waitFor();
+  await setLang('zh-Hans-CN');
+  assert.equal(await act('older').textContent(),'更早记录');
+  assert.equal(await page.evaluate(()=>window.calls),1);
+  await act('record').click();
+  await act('settings').click();
+  await act('language-en').click();
+  assert.equal(await lang(),'en');
+  assert.equal(await act('back').textContent(),'Back');
+  await act('back').click();
+  await act('copy').click();
+  assert.equal(await page.evaluate(()=>lastCopy),'原文 Draft');
+  assert.equal(await act('copy').innerText(),'Copied');
+  await page.evaluate(()=>{panel.destroy();window.create()});
+  assert.equal(await lang(),'en');
+  await toggle.click();await act('settings').click();
+  await act('language-zh').click();
+  await setLang('en-US');
+  assert.equal(await lang(),'zh-CN');
+  await act('language-auto').click();
+  assert.equal(await lang(),'en');
+  await setLang('zh-CN');
+  assert.equal(await lang(),'zh-CN');
+  await setLang('fr');
+  assert.equal(await lang(),'en');
+  await page.setViewportSize({width:320,height:630});
+  await page.evaluate(()=>document.querySelector('#editor').style.cssText='left:20px;bottom:20px;width:280px;height:86px');
+  await act('layout-wide').click();
+  assert.ok(await page.locator('.settings').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await act('language-zh').click();await act('language-en').click();
+  assert.equal(await lang(),'en');
   await page.evaluate(()=>panel.destroy());
 }
