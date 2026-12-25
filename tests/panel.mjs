@@ -207,6 +207,7 @@ async function checkLanguageAndTheme(page,act){
     const anchor=document.querySelector('#editor');
     window.calls=0;
     window.startup=false;
+    window.tray=false;
     window.create=()=>{
       window.panel=mountPanel({anchor,copy:async s=>window.lastCopy=s,
         archive:async action=>{
@@ -219,12 +220,19 @@ async function checkLanguageAndTheme(page,act){
               {text:'Last year',received:Date.UTC(2025,11,31,15,59,59)}
             ],more:true};
           }
-          if(action==='settings')return {enabled:true,days:30,startup:window.startup};
+          if(action==='settings')return {enabled:true,days:30,startup:window.startup,tray:window.tray,
+            available:true,issue:null,...window.extraSettings};
+          if(action==='days')return {enabled:true,days:7};
           if(action==='startup'){
             window.startup=!window.startup;
-            return {startup:window.startup};
+            return {startup:window.startup,issue:null};
           }
-          return {enabled:true,days:30,startup:window.startup};
+          if(action==='tray'){
+            window.tray=!window.tray;
+            if(window.slow)await new Promise(r=>window.finishTray=r);
+            return {tray:window.tray,issue:null};
+          }
+          return {enabled:true,days:30,startup:window.startup,tray:window.tray};
         }});
       panel.update({text:'原文 Draft'});
     };
@@ -274,6 +282,35 @@ async function checkLanguageAndTheme(page,act){
   assert.equal(await act('startup').innerText(),'已关闭 · 开启');
   await act('startup').click();
   await page.waitForFunction(()=>panel.host.shadowRoot.querySelector('[data-action="startup"]').textContent==='已开启 · 关闭');
+  assert.ok((await page.locator('.note').innerText()).includes('已保存，下次登录 Windows 时生效'));
+  await act('tray').waitFor();
+  assert.equal(await act('tray').innerText(),'已关闭 · 开启');
+  await page.evaluate(()=>window.slow=true);
+  const beforeSave=await act('tray').boundingBox();
+  if(process.env.CPA_PANEL_SHOTS)await sheet.screenshot({path:process.env.CPA_PANEL_SHOTS+'/before.png'});
+  await act('tray').click();
+  assert.equal(await act('tray').isDisabled(),true);
+  assert.equal(await act('startup').innerText(),'已开启 · 关闭');
+  assert.equal(await act('tray').innerText(),'已关闭 · 开启');
+  assert.deepEqual(await act('tray').boundingBox(),beforeSave);
+  if(process.env.CPA_PANEL_SHOTS)await sheet.screenshot({path:process.env.CPA_PANEL_SHOTS+'/saving.png'});
+  await page.evaluate(()=>window.finishTray());
+  await page.waitForFunction(()=>panel.host.shadowRoot.querySelector('[data-action="tray"]').textContent==='已开启 · 关闭');
+  if(process.env.CPA_PANEL_SHOTS)await sheet.screenshot({path:process.env.CPA_PANEL_SHOTS+'/saved.png'});
+  await act('days-7').click();
+  assert.equal(await act('tray').innerText(),'已开启 · 关闭');
+  await act('back').click();
+  await page.evaluate(()=>window.extraSettings={conflict:true,trayDisabled:true,startup:false});
+  await act('settings').click();
+  assert.equal(await act('startup').innerText(),'已关闭 · 开启');
+  assert.match(await page.locator('.note').innerText(),/Windows 已禁用预测托盘自启.*其他 Codex/);
+  await act('back').click();
+  await page.evaluate(()=>window.extraSettings={available:false,issue:'startupUpgrade'});
+  await act('settings').click();
+  assert.equal(await act('tray').isDisabled(),true);
+  assert.equal(await act('startup').isDisabled(),true);
+  assert.match(await page.locator('.note').innerText(),/安装版本不同/);
+  await page.evaluate(()=>window.extraSettings={});
   await act('language-en').click();
   assert.equal(await lang(),'en');
   assert.equal(await act('back').textContent(),'Back');

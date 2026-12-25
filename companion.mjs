@@ -6,26 +6,35 @@ import { setTimeout as pause } from 'node:timers/promises';
 import { connectDesktop } from './preview.mjs';
 import { openArchive } from './archive.mjs';
 
-function startupControl(action) {
-  const setup=process.env.CPA_SETUP;
+export function startupControl(action,value,setup=process.env.CPA_SETUP,spawn=spawnSync) {
   if(!setup || !path.isAbsolute(setup) || path.basename(setup)!=='Codex Predictions Setup.exe')
-    return {startup:null,issue:'startupUnavailable'};
+    return {available:false,issue:'startupUnavailable'};
+  const run=command=>spawn(setup,['--startup',command],{
+    windowsHide:true,stdio:['ignore','pipe','ignore'],encoding:'utf8',timeout:6500
+  });
   try {
-    const result=spawnSync(setup,['--panel-login',action],{
-      windowsHide:true,stdio:['ignore','ignore','ignore'],timeout:9000
-    });
-    const code=result.error||result.signal?4:result.status;
-    if(code===0||code===1)return {startup:code===0};
-    if(code===2)return {startup:null,issue:'startupUnavailable'};
-    if(code===3)return {startup:null,issue:'startupConflict'};
-    return {startup:null,issue:'startupFailure'};
-  } catch { return {startup:null,issue:'startupFailure'}; }
+    if(action!=='settings'){
+      if(!['tray','startup'].includes(action)||typeof value!=='boolean')throw Error();
+      const result=run((action==='tray'?'tray':'codex')+(value?'-on':'-off'));
+      if(result.status===2)return {available:false,issue:'startupUnavailable'};
+      if(result.status===3)return {conflict:true,issue:'startupConflict'};
+      if(result.status!==0)throw Error();
+    }
+    const result=run('status');
+    if(result.status!==0)throw Error();
+    const s=JSON.parse(result.stdout);
+    if(['available','tray','startup'].some(k=>typeof s[k]!=='boolean'))throw Error();
+    return {startup:s.startup,tray:s.tray,available:s.available,
+      issue:!s.available?(s.pending?'startupRecovery':s.installed?'startupUpgrade':'startupUnavailable'):null,
+      conflict:s.official||s.other,uncertain:s.unknown,
+      startupDisabled:s.startup&&s.ownDisabled,trayDisabled:s.tray&&s.trayDisabled};
+  } catch { return {available:false,issue:'startupFailure'}; }
 }
 
 function execute(store,job) {
-  if(job.action==='startup')return startupControl(job.value?'on':'off');
+  if(job.action==='startup'||job.action==='tray')return startupControl(job.action,job.value);
   const result=store.execute(job);
-  if(job.action==='settings')return {...result,...startupControl('status')};
+  if(job.action==='settings')return {...result,...startupControl('settings')};
   return result;
 }
 

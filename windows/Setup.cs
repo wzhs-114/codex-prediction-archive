@@ -1,11 +1,13 @@
 using System;
 using System.ComponentModel;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
+using System.Web.Script.Serialization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Markup;
@@ -54,7 +56,7 @@ internal sealed class SetupView {
         B("View").Click+=(s,e)=>Navigate(news!=null?news.Link:ReleaseCheck.Releases);
         B("Apply").Click+=(s,e)=>Save(false);
         B("Remove").Click+=(s,e)=>Save(true);
-        foreach (var key in new[]{"Desktop","Redirect","Login","Confirmed"}) {
+        foreach (var key in new[]{"Desktop","Redirect","Login","Tray","Confirmed"}) {
             Box(key).Checked+=OptionChanged;
             Box(key).Unchecked+=OptionChanged;
         }
@@ -65,6 +67,7 @@ internal sealed class SetupView {
         editing=true;
         Box("Desktop").IsChecked=Snapshot.Has("desktop");
         Box("Login").IsChecked=Snapshot.Has("login");
+        Box("Tray").IsChecked=Snapshot.Has("tray");
         Box("Redirect").IsChecked=Snapshot.Has("redirect");
         Box("Confirmed").IsChecked=false;
         editing=false;
@@ -74,6 +77,7 @@ internal sealed class SetupView {
     void Labels() {
         string installed=Snapshot.State.Version;
         bool upgrading=installed!=null && new Version(app.VersionText)>new Version(installed);
+        bool replacing=installed==app.VersionText && !app.Matches(Snapshot.State);
         Text("Build","v"+app.VersionText+"   ·   Windows x64");
         B("Language").Content=T("中文","English");
         B("Check").Content=B("Check").IsEnabled?T("Check for updates","检查更新"):T("Checking…","检查中…");
@@ -88,7 +92,7 @@ internal sealed class SetupView {
         B("Remove").Content=app.InPlace ? T("Restore shortcuts","恢复快捷方式") : T("Restore and remove","恢复并卸载");
         Show("Remove",installed!=null && !Snapshot.Pending);
         Text("Heading",upgrading ? T("Upgrade","升级")+"  v"+installed+"  →  v"+app.VersionText :
-            T("Launch settings","启动设置"));
+            replacing ? T("Update installed build","更新已安装的构建") : T("Launch settings","启动设置"));
         Text("Intro",installed==null ?
             T("Optional for this Windows account. For portable use, close this window and run Codex Predictions.exe.",
               "仅为当前 Windows 用户设置。想用便携版，关闭此窗口后直接打开 Codex Predictions.exe 即可。") :
@@ -102,9 +106,12 @@ internal sealed class SetupView {
               "没有可接管的官方桌面快捷方式。自定义启动器和任务栏固定项保持不变。") :
             T("Select the links to back up and redirect. Uncheck to restore the originals.",
               "勾选要备份并接管的入口，取消勾选可还原原件。"));
-        Box("Login").Content=T("Start when I sign in to Windows","登录 Windows 时自动启动");
-        Text("LoginHint",T("Start Codex with the prediction panel. An open Codex window always takes priority.",
-            "登录后启动带预测面板的 Codex。已有窗口时不重复启动，也不会强制退出。"));
+        Box("Login").Content=T("Start Codex with predictions when I sign in","登录后自动启动带预测的 Codex");
+        Text("LoginHint",T("The prediction launcher starts Codex on the next Windows sign-in. It never closes an open window.",
+            "下次登录 Windows 时通过预测入口启动 Codex。不会强制关闭已经打开的窗口。"));
+        Box("Tray").Content=T("Run the prediction tray when I sign in","登录 Windows 时自动启动预测托盘");
+        Text("TrayHint",T("Keep the status and startup switches in the notification area. This can run without opening Codex.",
+            "在通知区域保留状态和自启开关。它可以独立运行，不会自动打开 Codex。"));
         Box("Confirmed").Content=T("I checked that other launchers are off.","我已确认其他启动入口已关闭。");
         Text("Location",T("Fixed install location","固定安装位置"));
         Text("Destination",app.Current);
@@ -147,29 +154,32 @@ internal sealed class SetupView {
     void Refresh() {
         var login=Snapshot.Login;
         bool adding=On("Login") && !Snapshot.Has("login");
-        bool problem=login.Official || login.Other || login.Unknown || login.OwnDisabled;
+        bool problem=login.Conflict || login.Unknown || login.OwnDisabled;
         Show("Candidates",On("Redirect"));
-        Show("Conflict",On("Login") && problem);
-        Show("Confirmed",adding && !login.Official && (login.Other || login.Unknown));
+        Show("Conflict",(On("Login") && problem) || (On("Tray") && login.TrayDisabled));
+        Show("Confirmed",adding && !login.Conflict && login.Unknown);
         string text=login.Official ?
             T("The official app starts at sign-in. Turn off ChatGPT in Startup apps, then check again. The original takes priority.",
               "检测到原版自启。请先在启动应用中关闭 ChatGPT，再重新检测。原版开启时将优先启动。") :
-            login.Other ? T("Another Codex launcher may start at sign-in. Keep just one active, then check again.",
-              "检测到可能同时启动的其他 Codex 入口。建议只保留一个自启项，再重新检测。") :
+            login.Other ? T("Another Codex entry takes priority. Disable it in Startup apps, then check again.",
+              "检测到其他 Codex 自启入口，本工具将跳过自动启动 Codex。请先关闭冲突项，再重新检测。") :
             login.Unknown ? T("Windows did not report all startup settings. Check ChatGPT and other launchers first.",
               "部分自启状态无法确认，请先检查 ChatGPT 和其他启动器。") : "";
         if(login.OwnDisabled) text+=" "+T("Windows has disabled this entry. Re-enable it in Startup apps.",
             "Windows 已禁用本工具的启动项，需要在系统启动应用中重新开启。");
+        if(!On("Login")) text="";
+        if(On("Tray") && login.TrayDisabled) text+=" "+T("Windows disabled the prediction tray. Enable it in Startup apps.",
+            "Windows 已禁用预测托盘，请在系统启动应用中重新开启。");
         Text("Warning",text.Trim());
-        bool hasSelection=On("Desktop") || On("Login") || On("Redirect");
+        bool hasSelection=On("Desktop") || On("Login") || On("Tray") || On("Redirect");
         bool valid=(!On("Redirect") || Snapshot.Options.Any(o=>o.Selected)) &&
-            (!adding || (!login.Official && (!(login.Unknown || login.Other) || On("Confirmed"))));
+            (!adding || (!login.Conflict && (!login.Unknown || On("Confirmed"))));
         bool installed=Snapshot.State.Version!=null;
-        bool newer=installed && new Version(app.VersionText)>new Version(Snapshot.State.Version);
+        bool update=installed && !app.Matches(Snapshot.State);
         bool older=installed && new Version(app.VersionText)<new Version(Snapshot.State.Version);
         Get<Border>("Options").IsEnabled=!Snapshot.Pending && !older;
         B("Apply").Content=Snapshot.Pending ? T("Recover","恢复上次操作") :
-            retry ? T("Retry","重试") : newer ? T("Upgrade","升级") :
+            retry ? T("Retry","重试") : update ? T("Upgrade","升级") :
             installed ? T("Save changes","保存设置") : T("Install and apply","安装并应用");
         B("Apply").IsEnabled=Snapshot.Pending || (valid && !older && (hasSelection||installed) && (app.Official!=null||installed));
         if(Snapshot.Pending) Status(T("A previous change was interrupted. Recover before continuing.",
@@ -224,7 +234,7 @@ internal sealed class SetupView {
             T("Remove the installed copy and its shortcuts, and restore the original links? Your local history is kept.",
               "卸载固定目录中的程序、移除本工具的快捷方式并恢复原件？本地历史会保留。"))) return;
         bool recover=Snapshot.Pending;
-        bool desktop=!remove && On("Desktop"), login=!remove && On("Login"), confirmed=On("Confirmed");
+        bool desktop=!remove && On("Desktop"), login=!remove && On("Login"), tray=!remove && On("Tray"), confirmed=On("Confirmed");
         if (!On("Redirect") || remove) foreach (var c in Snapshot.Options) c.Selected=false;
         Busy=true;
         Root.IsEnabled=false;
@@ -233,7 +243,7 @@ internal sealed class SetupView {
             Exception problem=null;
             try {
                 if (recover) app.Recover();
-                else app.Apply(Snapshot,desktop,login,remove && !app.InPlace,confirmed);
+                else app.Apply(Snapshot,desktop,login,tray,remove && !app.InPlace,confirmed);
             } catch (Exception e) { problem=e; }
             Root.Dispatcher.BeginInvoke(new Action(delegate {
                 Busy=false; Root.IsEnabled=true;
@@ -256,7 +266,7 @@ internal sealed class SetupView {
                 string msg=recover ? T("Recovery complete. Review the settings.","恢复完成，请检查设置。") :
                     remove ? (app.InPlace ? T("Original shortcuts restored.","已还原原有快捷方式。") :
                         T("Removed. Your history is unchanged.","已卸载，本地历史未更改。")) :
-                    T("Saved. Use your chosen entry the next time you open Codex.","已保存，下次启动请使用设置好的入口。");
+                    T("Saved. Startup changes apply at your next Windows sign-in.","已保存，自启设置将在下次登录 Windows 时生效。");
                 if(app.CleanupLeft!=null) msg+=" "+T("Files still in use: ","仍有文件占用 ")+app.CleanupLeft;
                 Status(msg,false);
             }));
@@ -267,33 +277,55 @@ internal sealed class SetupView {
 }
 
 internal static class Setup {
-    // Called by the panel through the already installed Setup binary. It uses
-    // the same journal and shortcut ownership checks as the visible screen.
+    // Keep the previous panel exit-code convention on the same transaction path.
     internal static int ApplyPanelLogin(Installer app, string command) {
+        if(command!="status" && command!="on" && command!="off") return 4;
         try {
-            var snapshot=app.Inspect(false);
-            if(snapshot.State.Version==null) return 2;
-            bool current=snapshot.Has("login");
-            if(command=="status") return current ? 0 : 1;
-            if(command!="on" && command!="off") return 4;
-            bool wanted=command=="on";
-            if(current==wanted) return current ? 0 : 1;
-            if(wanted) {
-                var signals=app.LoginProbe();
-                if(signals.Official || signals.Other || signals.Unknown) return 3;
+            if(command!="status") {
+                int result=ApplyPanelStartup(app,"codex-"+command);
+                if(result!=0) return result;
             }
-            foreach(var option in snapshot.Options) option.Selected=true;
-            app.Apply(snapshot,snapshot.Has("desktop"),wanted,false,false);
-            return app.Inspect(false).Has("login") ? 0 : 1;
+            var snapshot=app.Inspect(false);
+            if(!app.Matches(snapshot.State) || snapshot.Pending) return 2;
+            return snapshot.Has("login") ? 0 : 1;
         } catch { return 4; }
     }
-    static int PanelLogin(string command) {
-        return ApplyPanelLogin(Installer.SystemInstall(),command);
+    internal static int ApplyPanelStartup(Installer app, string command) {
+        try {
+            var snapshot=app.Inspect(false);
+            bool available=!snapshot.Pending && app.Matches(snapshot.State);
+            var login=snapshot.Login;
+            if(command=="status") {
+                bool running=Launcher.IsCodexRunning();
+                Console.WriteLine(new JavaScriptSerializer().Serialize(new {
+                    available, installed=snapshot.State.Version!=null, pending=snapshot.Pending,
+                    tray=snapshot.Has("tray"), startup=snapshot.Has("login"),
+                    official=login.Official, other=login.Other, unknown=login.Unknown,
+                    ownDisabled=login.OwnDisabled, trayDisabled=login.TrayDisabled,
+                    running, companion=running && Launcher.CompanionRunning()
+                }));
+                return 0;
+            }
+            if(!available) return 2;
+            bool tray=snapshot.Has("tray"), startup=snapshot.Has("login");
+            switch(command) {
+                case "tray-on": tray=true; break;
+                case "tray-off": tray=false; break;
+                case "codex-on": startup=true; break;
+                case "codex-off": startup=false; break;
+                default: return 4;
+            }
+            if(tray==snapshot.Has("tray") && startup==snapshot.Has("login")) return 0;
+            if(startup && !snapshot.Has("login") && (login.Conflict || login.Unknown)) return 3;
+            app.Apply(snapshot,snapshot.Has("desktop"),startup,tray,false,false);
+            return 0;
+        } catch { return 4; }
     }
 
     [STAThread]
     public static int Main(string[] args) {
-        if(args.Length==2 && args[0]=="--panel-login") return PanelLogin(args[1]);
+        if(args.Length==2 && args[0]=="--panel-login") return ApplyPanelLogin(Installer.SystemInstall(),args[1]);
+        if(args.Length==2 && args[0]=="--startup") return ApplyPanelStartup(Installer.SystemInstall(),args[1]);
         if(args.Length!=0)return 1;
         bool chinese=CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="zh";
         try {

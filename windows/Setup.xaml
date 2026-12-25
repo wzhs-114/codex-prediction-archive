@@ -97,6 +97,11 @@
               </StackPanel>
             </Border>
           </StackPanel>
+          <Border Height="1" Background="#E8ECF2" Margin="19,0"/>
+          <StackPanel Margin="19,15">
+            <CheckBox x:Name="Tray"/>
+            <TextBlock x:Name="TrayHint" Style="{StaticResource Detail}"/>
+          </StackPanel>
         </StackPanel>
       </Border>
       <DockPanel Margin="0,8,0,3" MinHeight="28">

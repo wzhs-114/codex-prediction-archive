@@ -11,6 +11,7 @@ using Microsoft.Win32;
 internal static class DesktopLinks {
     internal const string AppId = Launcher.Family + "!App";
     internal const string Name = "Codex Predictions.lnk";
+    internal const string TrayName = "Codex Predictions Tray.lnk";
     [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
     internal class ShellLink {}
     [ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -109,15 +110,13 @@ internal static class DesktopLinks {
 // as a read-only hint. Leave all changes to other publishers to Windows.
 internal sealed class SignInStatus {
     public bool Official, Unknown, Other, OwnDisabled;
+    public bool TrayDisabled;
+    internal bool Conflict { get { return Official || Other; } }
     public static bool StoreEnabled(int state) { return state == 2 || state == 4; }
     static int PackageState() {
         const string key = @"HKEY_CURRENT_USER\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData\";
         object value = Registry.GetValue(key + Launcher.Family + @"\App", "State", null);
         return value is int ? (int)value : -1;
-    }
-    public static bool OfficialEnabled() {
-        try { return StoreEnabled(PackageState()); }
-        catch { return false; }
     }
     static bool Disabled(string folder, string name) {
         const string key = @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\";
@@ -125,7 +124,7 @@ internal sealed class SignInStatus {
         return data != null && data.Length > 0 && (data[0] == 3 || data[0] == 7);
     }
     internal static bool Related(string s) {
-        foreach (string hint in new[] { DesktopLinks.AppId, "ChatGPT.exe", "Codex.exe", "RhodesIslandCodex", "Codex Predictions.exe" })
+        foreach (string hint in new[] { DesktopLinks.AppId, "ChatGPT.exe", "Codex.exe", "Codex Predictions.exe", "Codex Launcher.exe" })
             if (s.IndexOf(hint, StringComparison.OrdinalIgnoreCase) >= 0) return true;
         return false;
     }
@@ -136,11 +135,13 @@ internal sealed class SignInStatus {
             result.Official = StoreEnabled(state);
             result.Unknown = state < 0 || state > 4;
             result.OwnDisabled = Disabled("StartupFolder", DesktopLinks.Name);
+            result.TrayDisabled = Disabled("StartupFolder", DesktopLinks.TrayName);
             foreach (string dir in new[] { startup, Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup) }) {
                 if (!Directory.Exists(dir)) continue;
                 foreach (string file in Directory.GetFiles(dir, "*.lnk")) {
                     string name = Path.GetFileName(file);
-                    if (DesktopLinks.Same(dir, startup) && DesktopLinks.Same(name, DesktopLinks.Name)) continue;
+                    if (DesktopLinks.Same(dir, startup) &&
+                        (DesktopLinks.Same(name, DesktopLinks.Name) || DesktopLinks.Same(name, DesktopLinks.TrayName))) continue;
                     try {
                         if (Disabled("StartupFolder", name)) continue;
                         bool simple;

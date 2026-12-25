@@ -21,9 +21,14 @@ const messages = {
     back:'Back',expand:'Show more',collapse:'Show less',
     copy:{idle:'Copy',busy:'Copying…',success:'Copied',error:'Copy failed'},
     saved:'Local history',days:'Keep for',duration:n=>n===1?'1 day':n+' days',
-    startup:'Windows sign-in',startupOn:'On · Turn off',startupOff:'Off · Turn on',
-    startupUnknown:'Run Setup once to enable this setting.',startupUnavailable:'Run Setup once to enable sign-in startup.',
-    startupConflict:'Another launcher is active. Review Startup apps and try again.',startupFailure:'Could not change sign-in startup.',
+    startup:'Codex at sign-in',startupOn:'On · Turn off',startupOff:'Off · Turn on',
+    startupUnavailable:'Run Setup once to enable sign-in startup.',
+    startupConflict:'Check the other Codex entry in Windows Startup apps.',startupFailure:'Could not change sign-in startup.',
+    tray:'Tray at sign-in',trayOn:'On · Turn off',trayOff:'Off · Turn on',
+    trayFailure:'Could not change the prediction tray.',
+    startupSaved:'Saved for your next Windows sign-in.',startupUpgrade:'Build mismatch. Review the installed copy in Setup.',
+    startupRecovery:'Recover the previous change in Setup.',startupReview:'Check other sign-in entries in Setup.',
+    startupDisabled:'Windows has disabled Codex startup.',trayDisabled:'Windows has disabled tray startup.',
     on:'On · Turn off',off:'Off · Turn on',unknown:'Unknown',sync:'Saving…',
     clear:'Clear this chat',confirm:'Confirm clear',cleared:'History cleared for this chat',
     unavailable:'History is unavailable in preview mode.',
@@ -45,9 +50,14 @@ const messages = {
     back:'返回',expand:'展开全文',collapse:'收起全文',
     copy:{idle:'复制',busy:'复制中',success:'已复制',error:'复制失败'},
     saved:'本地历史',days:'保留',duration:n=>n+' 天',
-    startup:'登录 Windows',startupOn:'已开启 · 关闭',startupOff:'已关闭 · 开启',
-    startupUnknown:'请先运行一次 Setup 才能使用此设置',startupUnavailable:'请先运行一次 Setup 才能开启登录自启',
-    startupConflict:'检测到其他启动入口，请检查启动应用后重试',startupFailure:'登录自启设置失败',
+    startup:'登录后启动 Codex',startupOn:'已开启 · 关闭',startupOff:'已关闭 · 开启',
+    startupUnavailable:'请先运行一次 Setup 才能开启 Codex 自启',
+    startupConflict:'请在系统启动应用中核对其他 Codex 入口',startupFailure:'Codex 登录自启设置失败',
+    tray:'登录后启动预测托盘',trayOn:'已开启 · 关闭',trayOff:'已关闭 · 开启',
+    trayFailure:'预测托盘设置失败',
+    startupSaved:'已保存，下次登录 Windows 时生效',startupUpgrade:'安装版本不同，请打开启动设置核对',
+    startupRecovery:'请在启动设置中恢复上次操作',startupReview:'请在启动设置中核对其他自启入口',
+    startupDisabled:'Windows 已禁用 Codex 自启',trayDisabled:'Windows 已禁用预测托盘自启',
     on:'已开启 · 关闭',off:'已关闭 · 开启',unknown:'状态未知',sync:'同步中…',
     clear:'清空本线程',confirm:'确认清空',cleared:'本线程历史已清空',
     unavailable:'一次性预览未连接历史库',failure:'历史不可用，请检查本地连接',
@@ -315,9 +325,10 @@ const styles = `
   .surface { -webkit-app-region:no-drag; }
   .bar,.foot,.group {display:flex;gap:4px;align-items:center;padding:4px 8px}
   .bar {justify-content:flex-start}
-  .foot {flex:none;border-top:1px solid var(--rule)}
+  .foot {flex:none;margin-top:auto;border-top:1px solid var(--rule)}
   .foot .copy,.bar [data-action=settings] {margin-left:auto}
   button:not(.copy,.toggle) {min-height:28px;padding:2px 7px}
+  .settings button {white-space:normal}
   button:not(.toggle,.copy):hover:enabled {background:var(--hover)}
   button[aria-pressed=true],button[aria-pressed=true]:hover:enabled {background:var(--wash);color:var(--accent)}
   .settings,.records {min-height:0;overflow:auto;overscroll-behavior:contain;padding:5px}
@@ -462,6 +473,8 @@ export function mountPanel(options) {
   const enabled=action(historyPrefs,'enabled','',()=>configure('enabled',!config.enabled));
   const startupPrefs=group('startup');
   const startup=action(startupPrefs,'startup','',()=>configure('startup',!(config?.startup===true)));
+  const trayPrefs=group('tray');
+  const tray=action(trayPrefs,'tray','',()=>configure('tray',!(config?.tray===true)));
   const retention=group('days');
   for(const days of [1,7,30,90])choice(retention,'days',days,()=>configure('days',days));
   const clear=action(historyPrefs,'clear','',()=>{
@@ -531,7 +544,7 @@ export function mountPanel(options) {
     sheet.style.bottom=down ? 'auto' : button.y+button.height-panel.y-panel.height+'px';
     sheet.style.width=panel.width+'px';
     sheet.style.maxHeight=panel.height+'px';
-    sheet.style.height=page==='settings'?'auto':panel.height+'px';
+    sheet.style.height=page==='settings'&&!options.archive?'auto':panel.height+'px';
     sheet.classList.toggle('short',panel.height<146);
     arrow.classList.toggle('reverse',state.open!==down);
     expand.hidden=prefs.layout!=='wide'||!state.text||(!full&&content.scrollHeight<=content.clientHeight+1);
@@ -594,13 +607,18 @@ export function mountPanel(options) {
       button.setAttribute('aria-pressed',String((config?.[key]??prefs[key])===value));
       if(key==='days')button.disabled=saving||!config;
     }
-    retention.hidden=historyPrefs.hidden=startupPrefs.hidden=!options.archive;
-    enabled.textContent=saving?t.sync:config?(config.enabled?t.on:t.off):t.unknown;
+    retention.hidden=historyPrefs.hidden=startupPrefs.hidden=trayPrefs.hidden=!options.archive;
+    enabled.textContent=pendingAction==='enabled'||(saving&&!config)?t.sync:config?(config.enabled?t.on:t.off):t.unknown;
     enabled.disabled=clear.disabled=saving||!config;
-    startup.textContent=saving?t.sync:config?.startup===true?t.startupOn:config?.startup===false?t.startupOff:t.startupUnknown;
-    startup.disabled=saving||!config;
+    for(const [key,control] of [['startup',startup],['tray',tray]]){
+      const known=typeof config?.[key]==='boolean';
+      control.textContent=known?t[key+(config[key]?'On':'Off')]:config?t.unknown:'…';
+      control.disabled=saving||!known||config.available===false;
+    }
     clear.textContent=confirmClear?t.confirm:t.clear;
-    note.textContent=options.archive?(t[notice]??''):t.unavailable;
+    const hints=[pendingAction==='tray'||pendingAction==='startup'?'sync':notice,config?.issue,config?.startupDisabled&&'startupDisabled',config?.trayDisabled&&'trayDisabled',
+      config?.available!==false&&(config?.conflict?'startupConflict':config?.uncertain&&'startupReview')];
+    note.textContent=options.archive?[...new Set(hints.filter(Boolean))].map(k=>t[k]).join(' '):t.unavailable;
     position();
     if(reading&&readerScroll!==null){
       content.scrollTop=readerScroll;
@@ -628,7 +646,7 @@ export function mountPanel(options) {
   }
   async function configure(action,value){
     if(!options.archive||pendingAction)return;
-    pendingAction=action;confirmClear=false;notice='';
+    pendingAction=action;confirmClear=false;
     render();
     const prior=config;
     try{
@@ -636,12 +654,16 @@ export function mountPanel(options) {
       // owner on reply; keep the control pending until SQLite confirms it.
       const result=await options.archive(action,value);
       if(destroyed)return;
-      config=action==='startup' && prior ? {...prior,...(result.startup===null?{}:result)} : result;
-      if(action==='startup' && result.issue)notice=result.issue;
+      notice='';
+      config={...prior,...result};
+      if(action==='startup'||action==='tray'){
+        if(!result.issue)notice='startupSaved';
+        else if(result.issue==='startupFailure'&&action==='tray')config.issue='trayFailure';
+      }
       if(action==='clear')notice='cleared';
     }catch{
-      config=action==='startup'?prior:null;
-      notice=action==='startup'?'startupFailure':'failure';
+      config=action==='startup'||action==='tray'?{...prior,available:false}:null;
+      notice=action==='startup'?'startupFailure':action==='tray'?'trayFailure':'failure';
     }finally{pendingAction=null;render()}
   }
   function clearRecords(){
@@ -693,7 +715,7 @@ export function mountPanel(options) {
     refreshText();
     if(page==='history')list();
     else clearRecords();
-    if(page==='settings'&&!config)configure('settings');
+    if(page==='settings')configure('settings');
   }
   async function onCopy(){
     if(awaitingRetention()||!dispatch({type:'copy'}))return;

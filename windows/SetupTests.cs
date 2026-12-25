@@ -69,7 +69,7 @@ internal static class SetupTests {
         Fails(()=>ReleaseCheck.Parse("["+c+"]"),"no Windows asset is not a false up-to-date result");
         Fails(()=>ReleaseCheck.Parse("["+a.Replace("0.9.0","0.9.0/../evil")+"]"),"reject malformed release paths");
         Test(SignInStatus.StoreEnabled(2) && SignInStatus.StoreEnabled(4) && !SignInStatus.StoreEnabled(1),"official startup state hints");
-        Test(SignInStatus.Related(@"C:\Demo\RhodesIslandCodex.exe") && !SignInStatus.Related("editor.exe"),"competing launcher hint");
+        Test(SignInStatus.Related(@"C:\Demo\Codex.exe") && !SignInStatus.Related("editor.exe"),"competing launcher hint");
     }
     internal static void Exercise(string temp) {
         var login=new SignInStatus();
@@ -168,6 +168,38 @@ internal static class SetupTests {
         newer.Apply(newer.Inspect(),false,false,true,false);
         Test(Installer.Digest(direct)==original && Installer.Digest(other)==alt &&
             !Directory.Exists(a.Current) && !File.Exists(pinned) && !File.Exists(auto),"remove restores exact link bytes and leaves unrelated targets");
+        var trayApp=Fixture(temp,"0.4.1",new SignInStatus());
+        var trayOptions=trayApp.Inspect();
+        trayApp.Apply(trayOptions,false,false,true,false,false);
+        string trayLink=Path.Combine(trayApp.Startup,DesktopLinks.TrayName);
+        Test(trayApp.Inspect().Has("tray") && File.Exists(trayLink),"tray sign-in link is independent");
+        Test(DesktopLinks.Read(trayLink,out args,out simple)==trayApp.TrayExe && simple,
+            "tray link points to the installed tray process");
+        trayApp.Apply(trayApp.Inspect(),false,false,false,true,false);
+        Test(!Directory.Exists(trayApp.Current) && !File.Exists(trayLink),"tray install removes cleanly");
+        var legacy=Fixture(temp,"0.4.0",new SignInStatus());
+        legacy.Apply(legacy.Inspect(),true,false,false,false);
+        var legacyState=legacy.Inspect().State;
+        legacyState.Files.Remove(Installer.TrayFile);
+        File.Delete(Path.Combine(legacy.Current,Installer.TrayFile));
+        File.WriteAllText(legacy.StatePath,new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(legacyState));
+        var upgradeLegacy=Fixture(temp,"0.4.0",new SignInStatus());
+        Test(!upgradeLegacy.Matches(upgradeLegacy.Inspect().State),"pre-tray build with same version requires explicit update");
+        var bad=new Dictionary<string,string>(legacyState.Files);
+        bad.Remove("START.md");
+        Fails(()=>Installer.VerifyFiles(legacy.Current,bad,false),"manifest missing another mandatory file rejected");
+        bad.Add("../outside.exe",legacyState.Files["LICENSE"]);
+        Fails(()=>Installer.VerifyFiles(legacy.Current,bad,false),"unexpected manifest path rejected");
+        upgradeLegacy.Checkpoint=point=>{if(point=="new")throw new IOException("test");};
+        Fails(()=>upgradeLegacy.Apply(upgradeLegacy.Inspect(),true,false,true,false,false),"same-version upgrade interrupted");
+        Test(!File.Exists(legacy.TrayExe) && legacy.Inspect().Has("desktop"),"same-version rollback preserves the old installation");
+        upgradeLegacy.Checkpoint=delegate {};
+        upgradeLegacy.Apply(upgradeLegacy.Inspect(),true,false,false,false);
+        Test(File.Exists(upgradeLegacy.TrayExe) && upgradeLegacy.Inspect().State.Files.ContainsKey(Installer.TrayFile),
+            "upgrade adds the tray to a legacy package");
+        using(File.Open(upgradeLegacy.TrayExe,FileMode.Open,FileAccess.Read,FileShare.Read))
+            Fails(()=>upgradeLegacy.Apply(upgradeLegacy.Inspect(),false,false,true,false),"tray in use protects installation");
+        Test(!SignInStatus.Related("Codex Predictions Tray.exe"),"standalone tray never conflicts with Codex");
     }
 
     [STAThread]

@@ -47,7 +47,7 @@ internal static class Launcher {
         return String.IsNullOrWhiteSpace(command) || !Regex.IsMatch(command, @"(?:^|\s)--type=");
     }
 
-    static bool AlreadyRunning() {
+    internal static bool IsCodexRunning() {
         using (var query = new ManagementObjectSearcher(
             "SELECT CommandLine FROM Win32_Process WHERE Name='ChatGPT.exe' AND SessionId=" +
             Process.GetCurrentProcess().SessionId))
@@ -55,6 +55,32 @@ internal static class Launcher {
             foreach (var row in rows) if (IsMain((string)row["CommandLine"])) return true;
             return false;
         }
+    }
+
+    // Only report a matching local process pair. A running companion is not
+    // proof that any particular thread currently has a prediction.
+    internal static bool CompanionRunning() {
+        string session=Process.GetCurrentProcess().SessionId.ToString();
+        string expected=DesktopPath();
+        if (expected==null) return false;
+        using (var query=new ManagementObjectSearcher(
+                "SELECT CommandLine, ExecutablePath FROM Win32_Process WHERE Name='node.exe' AND SessionId="+session))
+        using (var rows=query.Get()) {
+            foreach (var row in rows) {
+                if (!DesktopLinks.Same((string)row["ExecutablePath"],Node)) continue;
+                var match=Regex.Match((string)row["CommandLine"]??"",
+                    @"\sattach\.mjs (\d{4,5}) ([\da-fA-F-]{36})$");
+                Guid id;
+                if (!match.Success || !Guid.TryParseExact(match.Groups[2].Value,"D",out id)) continue;
+                using (var apps=new ManagementObjectSearcher(
+                        "SELECT CommandLine, ExecutablePath FROM Win32_Process WHERE Name='ChatGPT.exe' AND SessionId="+session))
+                using (var items=apps.Get())
+                    foreach (var item in items)
+                        if (DesktopLinks.Same((string)item["ExecutablePath"],expected) &&
+                            ExactCommand((string)item["CommandLine"],int.Parse(match.Groups[1].Value))) return true;
+            }
+        }
+        return false;
     }
 
     internal static string Arguments(int port) {
@@ -169,11 +195,11 @@ internal static class Launcher {
                                      "preview.mjs", @"dist\archive.js" })
             if (!File.Exists(Path.Combine(Folder,item))) return 4;
         if (FileVersionInfo.GetVersionInfo(Node).FileMajorPart != 24) return 4;
-        if (AlreadyRunning()) return 3;
+        if (IsCodexRunning()) return 3;
         if (check) return 0;
 
         int port = Port();
-        if (AlreadyRunning()) return 3;
+        if (IsCodexRunning()) return 3;
         using (var desktop = Process.GetProcessById(Activate(port))) {
             var clock = Stopwatch.StartNew();
             while (clock.Elapsed < TimeSpan.FromSeconds(35)) {
@@ -191,12 +217,28 @@ internal static class Launcher {
         }
     }
 
-    static string Message(int code) {
+    // The tray uses the same guarded launcher path as a shortcut. It never
+    // closes an existing Codex process and receives the same status code.
+    internal static int StartFromTray() { return Guarded(false); }
+    static int Guarded(bool check) {
+        try {
+            using (var gate = new Mutex(false, @"Local\CodexPredictionArchive.Boot")) {
+                try { if (!gate.WaitOne(0)) return 7; }
+                catch (AbandonedMutexException) {}
+                try { return Run(check); }
+                finally { gate.ReleaseMutex(); }
+            }
+        } catch { return 8; }
+    }
+
+    internal static string Message(int code) {
         switch (code) {
             case 2: return Chinese ? "仅支持 Windows 商店版 Codex 26.1218.6710.0。请检查版本。"
                 : "This preview requires Codex 26.1218.6710.0 from the Microsoft Store.";
             case 3: return Chinese ? "Codex 已在运行，当前窗口保持不变。若已看到预测面板，直接使用即可。否则请保存工作，完全退出 Codex（包括托盘），再双击此入口。"
                 : "Codex is already running. If the panel is present, keep using it. Otherwise save your work, fully quit Codex (including the tray), then open this launcher.";
+            case 7: return Chinese ? "另一项启动或设置操作正在进行，请稍后重试。"
+                : "Another launch or setup is in progress. Please retry shortly.";
             case 4: return Chinese ? "文件缺失或运行时不匹配。请解压整个文件夹后重试。"
                 : "Missing files or incompatible runtime. Extract the whole folder before starting.";
             default: return Chinese ? "未能确认预测面板已就绪。不会关闭你的窗口。请完全退出 Codex 以关闭可能已开启的本地调试端口。"
@@ -209,17 +251,12 @@ internal static class Launcher {
         bool check = args.Length == 1 && args[0] == "--check";
         bool login = args.Length == 1 && args[0] == "--login";
         if (!check && !login && args.Length != 0) return 1;
-        // A later change to the official sign-in preference takes priority.
-        if (login && SignInStatus.OfficialEnabled()) return 9;
-        int status;
-        try {
-            bool first;
-            using (var gate = new Mutex(true, @"Local\CodexPredictionArchive.Boot", out first)) {
-                if (!first) return 7;
-                try { status = Run(check); }
-                finally { gate.ReleaseMutex(); }
-            }
-        } catch { status = 8; }
+        // Recheck at sign-in in case another launcher was enabled after setup.
+        if (login) {
+            var signals=SignInStatus.Check(Environment.GetFolderPath(Environment.SpecialFolder.Startup));
+            if (signals.Conflict) return 9;
+        }
+        int status=Guarded(check);
         if (!check && status != 0 && !(login && (status == 3 || status == 7)))
             MessageBox.Show(Message(status), "Codex Predictions (" + status + ")",
                             MessageBoxButtons.OK, MessageBoxIcon.Information);

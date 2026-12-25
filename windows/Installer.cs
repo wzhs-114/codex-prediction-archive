@@ -42,9 +42,10 @@ internal sealed class InstallProblem : Exception {
 
 internal sealed class Installer {
     internal const string LauncherFile = "Codex Predictions.exe";
+    internal const string TrayFile = "Codex Predictions Tray.exe";
     internal const string SetupFile = "Codex Predictions Setup.exe";
     internal static readonly string[] Files = {
-        LauncherFile, SetupFile, "LICENSE", "START.md", @"app\node.exe", @"app\NODE-LICENSE.txt",
+        LauncherFile, TrayFile, SetupFile, "LICENSE", "START.md", @"app\node.exe", @"app\NODE-LICENSE.txt",
         @"app\archive.mjs", @"app\preview.mjs", @"app\companion.mjs", @"app\attach.mjs", @"app\dist\archive.js"
     };
     internal readonly string Root, Source, Desktop, Startup, Official, VersionText;
@@ -52,6 +53,7 @@ internal sealed class Installer {
     internal readonly Func<SignInStatus> LoginProbe;
     internal string Current { get { return Path.Combine(Root, "Current"); } }
     internal string Exe { get { return Path.Combine(Current, LauncherFile); } }
+    internal string TrayExe { get { return Path.Combine(Current, TrayFile); } }
     internal string Backups { get { return Path.Combine(Root, "Backups"); } }
     internal string StatePath { get { return Path.Combine(Root, "settings.json"); } }
     internal string Pending { get { return Path.Combine(Root, "pending.json"); } }
@@ -141,19 +143,24 @@ internal sealed class Installer {
         Version v;
         if (state.Version == null) {
             if (state.Links.Count != 0 || state.Files.Count != 0) throw new InvalidDataException();
-        } else if (!Version.TryParse(state.Version,out v) || state.Files.Count != Files.Length ||
-            Files.Any(f => !state.Files.ContainsKey(f) || !IsHash(state.Files[f]))) throw new InvalidDataException();
+        } else {
+            if (!Version.TryParse(state.Version,out v)) throw new InvalidDataException();
+            CheckManifest(state.Files);
+            if (!state.Files.ContainsKey(TrayFile) && state.Links.Any(l=>l.Kind=="tray"))
+                throw new InvalidDataException();
+        }
         var used = new HashSet<string>(CI);
         foreach (var a in state.Links) {
-            string dir = a.Kind == "login" ? Startup : Desktop;
-            if (a.Kind != "login" && a.Kind != "desktop" && a.Kind != "redirect") throw new InvalidDataException();
+            string dir = a.Kind == "login" || a.Kind == "tray" ? Startup : Desktop;
+            if (a.Kind != "login" && a.Kind != "tray" && a.Kind != "desktop" && a.Kind != "redirect") throw new InvalidDataException();
             if (String.IsNullOrEmpty(dir) || !CI.Equals(Path.GetDirectoryName(a.Path),dir) ||
                 !CI.Equals(Path.GetFullPath(a.Path),a.Path) || !CI.Equals(Path.GetExtension(a.Path),".lnk")
                 || Path.GetFileName(a.Path).IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || !used.Add(a.Path)
                 || !IsHash(a.After)) throw new InvalidDataException();
             if (a.Kind == "redirect") {
                 if (!IsHash(a.Before)) throw new InvalidDataException();
-            } else if (!CI.Equals(Path.GetFileName(a.Path),DesktopLinks.Name) || a.Before != null)
+            } else if (!CI.Equals(Path.GetFileName(a.Path),a.Kind=="tray" ? DesktopLinks.TrayName : DesktopLinks.Name)
+                       || a.Before != null)
                 throw new InvalidDataException();
         }
     }
@@ -178,8 +185,19 @@ internal sealed class Installer {
         }
         return s;
     }
+    static void CheckManifest(Dictionary<string,string> hashes) {
+        // A pre-tray installation has exactly the previous eleven files.
+        var allowed = Files.Where(f=>f!=TrayFile || hashes.ContainsKey(TrayFile));
+        if (!new HashSet<string>(allowed,StringComparer.Ordinal).SetEquals(hashes.Keys)
+            || hashes.Values.Any(v=>!IsHash(v))) throw new InvalidDataException();
+    }
+    internal bool Matches(InstalledState state) {
+        return state.Version==VersionText && state.Files.Count==Expected.Count &&
+            Expected.All(p=>state.Files.ContainsKey(p.Key) && state.Files[p.Key]==p.Value);
+    }
     internal static void VerifyFiles(string dir, Dictionary<string,string> hashes, bool exact) {
-        foreach (string f in Files) {
+        CheckManifest(hashes);
+        foreach (string f in hashes.Keys) {
             string path = Path.Combine(dir,f);
             SafePath(path);
             Require(hashes.ContainsKey(f) && File.Exists(path) && hashes[f] == Digest(path),
@@ -190,7 +208,7 @@ internal sealed class Installer {
                 foreach (string item in Directory.GetFileSystemEntries(Path.Combine(dir,sub))) {
                     SafePath(item);
                     string rel = Path.Combine(sub,Path.GetFileName(item));
-                    Require(rel == "app" || rel == @"app\dist" || Files.Contains(rel,CI),
+                    Require(rel == "app" || rel == @"app\dist" || hashes.ContainsKey(rel),
                         "Unexpected item, left untouched: " + item, "存在额外文件，已保留 " + item);
                 }
             }
@@ -199,7 +217,7 @@ internal sealed class Installer {
     void RemoveOwned(string dir, Dictionary<string,string> hashes) {
         if (!Directory.Exists(dir)) return;
         VerifyFiles(dir,hashes,true);
-        foreach (string f in Files) File.Delete(Path.Combine(dir,f));
+        foreach (string f in hashes.Keys) File.Delete(Path.Combine(dir,f));
         Directory.Delete(Path.Combine(dir,@"app\dist"));
         Directory.Delete(Path.Combine(dir,"app"));
         Directory.Delete(dir);
@@ -213,12 +231,13 @@ internal sealed class Installer {
             SaveImage(c.Path,c.Original);
         }
         string args = c.Kind == "login" ? "--login" : "";
+        string target = c.Kind == "tray" ? TrayExe : Exe;
         string temp = Path.Combine(Root,Guid.NewGuid().ToString("N")+".lnk");
         try {
-            DesktopLinks.Create(temp,Exe,args);
+            DesktopLinks.Create(temp,target,args);
             string saved;
             bool simple;
-            if (!CI.Equals(DesktopLinks.Read(temp,out saved,out simple),Exe) || args != saved)
+            if (!CI.Equals(DesktopLinks.Read(temp,out saved,out simple),target) || args != saved)
                 throw new InvalidDataException(temp);
             string hash = Digest(temp);
             SaveImage(temp,hash);
@@ -289,6 +308,9 @@ internal sealed class Installer {
         }
     }
     internal void Apply(SetupSnapshot snapshot, bool desktop, bool login, bool remove, bool checkedOther) {
+        Apply(snapshot, desktop, login, snapshot.Has("tray"), remove, checkedOther);
+    }
+    internal void Apply(SetupSnapshot snapshot, bool desktop, bool login, bool tray, bool remove, bool checkedOther) {
         WithLock(delegate {
             CleanupLeft = null;
             SafePath(Root);
@@ -300,6 +322,7 @@ internal sealed class Installer {
             if (!remove) {
                 if (desktop) wanted.Add(new EntryChoice {Kind="desktop",Path=Path.Combine(Desktop,DesktopLinks.Name)});
                 if (login) wanted.Add(new EntryChoice {Kind="login",Path=Path.Combine(Startup,DesktopLinks.Name)});
+                if (tray) wanted.Add(new EntryChoice {Kind="tray",Path=Path.Combine(Startup,DesktopLinks.TrayName)});
                 wanted.AddRange(snapshot.Options.Where(c=>c.Selected));
                 Require(wanted.Count != 0 || before.Version != null,
                     "Choose at least one option or use the portable launcher.", "请至少选择一项，或直接使用便携入口。");
@@ -307,7 +330,7 @@ internal sealed class Installer {
                     var signals = LoginProbe();
                     Require(!signals.Official,"Turn off ChatGPT in Startup apps and refresh.",
                         "请先在启动应用中关闭原版 ChatGPT，再刷新。");
-                    Require(checkedOther || !(signals.Other || signals.Unknown),
+                    Require(!signals.Other && (checkedOther || !signals.Unknown),
                         "Check for other launchers before enabling sign-in.", "请先核对其他自启入口。");
                 }
                 Require(before.Version != null || Official != null,
@@ -318,8 +341,7 @@ internal sealed class Installer {
                 after.Version = VersionText;
                 after.Files = Expected;
             }
-            bool swap = before.Version != after.Version ||
-                (before.Version != null && !remove && Files.Any(f=>before.Files[f] != Expected[f]));
+            bool swap = remove ? before.Version!=null : !Matches(before);
             if (swap) {
                 Require(!InPlace,"Run Setup from a freshly extracted ZIP to replace or remove the installed files.",
                     "要替换或移除安装文件，请从解压的完整包中打开设置程序。");
@@ -328,10 +350,12 @@ internal sealed class Installer {
                 else {
                     VerifyFiles(Current,before.Files,true);
                     try {
-                        using (File.Open(Path.Combine(Current,@"app\node.exe"),FileMode.Open,FileAccess.Read,FileShare.None)) {}
+                        foreach (string file in new[]{@"app\node.exe",TrayFile,SetupFile,LauncherFile})
+                            if (before.Files.ContainsKey(file))
+                                using (File.Open(Path.Combine(Current,file),FileMode.Open,FileAccess.Read,FileShare.None)) {}
                     } catch (IOException) {
-                        throw new InstallProblem("The installed app is in use. Fully quit Codex, including the tray, then retry.",
-                            "安装目录正在使用中。请完全退出 Codex（包括托盘），再点重试。");
+                        throw new InstallProblem("Exit the installed Predictions tray, close its Setup and fully quit Codex, then retry.",
+                            "请退出已安装的预测托盘、关闭旧设置窗口并完全退出 Codex，再点重试。");
                     }
                 }
                 if (!remove) VerifyFiles(Source,Expected,false);
@@ -356,7 +380,7 @@ internal sealed class Installer {
                     Require(l.Kind == c.Kind,"Restore the original shortcut first.", "请先恢复原来的快捷方式。");
                     after.Links.Add(l);
                 } else {
-                    string parent = c.Kind == "login" ? Startup : Desktop;
+                    string parent = c.Kind == "login" || c.Kind == "tray" ? Startup : Desktop;
                     if (String.IsNullOrEmpty(parent) || !CI.Equals(parent,Path.GetDirectoryName(c.Path)) ||
                         !Directory.Exists(parent)) throw new DirectoryNotFoundException(parent);
                     after.Links.Add(Prepare(c));

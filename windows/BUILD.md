@@ -10,11 +10,11 @@ $check = Start-Process -FilePath "$dest\Codex Predictions.exe" -ArgumentList '--
 $check.ExitCode
 ```
 
-Use a fresh destination and keep the folder intact. The same package supports portable use, optional per-user setup and manual upgrades. The build embeds the file list, SHA-256 digests and version into Setup. These checks catch accidental edits or a mixed extraction. They do not authenticate a downloaded executable. Local history stays under the user profile. This build leaves both EXEs unsigned and creates no public release.
+Use a fresh destination and keep the folder intact. The same package supports portable use, optional per-user setup and manual upgrades. The build embeds the file list, SHA-256 digests and version into Setup. These checks catch accidental edits or a mixed extraction. They do not authenticate a downloaded executable. Local history stays under the user profile. This build leaves all three EXEs unsigned and creates no public release.
 
 ## Launcher icon
 
-The compiler embeds [launcher.ico](launcher.ico) in the EXE. It contains ten sizes from 16 to 256 pixels. The portable folder needs no separate icon file. To rebuild the icon after changing [launcher.svg](launcher.svg), set `CHROME_PATH` to a local Chrome executable and run `node tools/build-icon.mjs` from the repository root. Normal builds use the checked-in ICO and do not need Chrome.
+The compiler embeds [launcher.ico](launcher.ico) in the launcher, Setup and tray EXEs. It contains ten sizes from 16 to 256 pixels. The portable folder needs no separate icon file. To rebuild the icon after changing [launcher.svg](launcher.svg), set `CHROME_PATH` to a local Chrome executable and run `node tools/build-icon.mjs` from the repository root. Normal builds use the checked-in ICO and do not need Chrome.
 
 For a personal build, pass `-LauncherIcon` with the path to your own multi-size ICO. Leave this option out for distribution.
 
@@ -29,13 +29,17 @@ npm run test:panel
 .\windows\test-setup.ps1 -PackageFolder $dest
 ```
 
-The Windows tests use temporary shortcuts, fake desktop and startup folders and offscreen WPF rendering. If the supported package is present, the tests create a temporary AppsFolder link without activating its target. Use only a trusted local build with `-PackageFolder`. This loads the assembly, renders the real initial screen and installs its payload into a test directory. Omit the option for source-only checks. Add `-CheckPublicReleases` to opt into a live API check. Keep screenshots private as they can contain local paths.
+The Windows tests use temporary shortcuts, fake desktop and startup folders and offscreen WPF and WinForms rendering. The tray tests dispatch real menu clicks against an isolated status provider and a simulated launcher. If the supported package is present, the tests create a temporary AppsFolder link without activating its target. Use only a trusted local build with `-PackageFolder`. This loads the assembly, renders the real initial screen and installs its payload into a test directory. Omit the option for source-only checks. Add `-CheckPublicReleases` to opt into a live API check. Keep screenshots private as they can contain local paths.
 
 A real cold launch is a separate test. Save work, fully exit the desktop, and follow START.md. In a local thread start a draft during a reply. Check a naturally arriving prediction, preserve the draft and verify one history row. Fully quit, confirm port and companion exit, then launch from the original icon to verify the unmodified experience.
 
-After a fixed installation, the panel's Windows sign-in switch calls the installed Setup binary with a narrow private command. It does not open a window, use PowerShell, change the official Store package or update desktop shortcuts. Setup remains the owner of the journal and shortcut checks. Portable packages without an installed state show the Setup-first message.
+After a fixed installation, the panel's tray and Codex sign-in switches call the installed Setup binary with narrow private commands. The tray uses the same commands from its right-click menu. These paths do not use PowerShell, change the official Store package or update desktop shortcuts outside the journal. Setup remains the owner of the journal, startup conflict checks and shortcut ownership. Portable packages without an installed state show the Setup-first message.
 
-## Startup choice · 2026-12-25
+The sign-in controls require the installed manifest to match the calling package, including same-version builds. Use the visible Setup for upgrades. A pre-tray manifest may omit only the tray executable. At login a detected conflicting launcher causes exit 9 without opening Codex. Both sign-in choices are independent of the current window.
+
+## Startup choice · 2026-12-26
+
+- [Windows Forms NotifyIcon](https://learn.microsoft.com/en-us/dotnet/desktop/winforms/controls/how-to-associate-a-shortcut-menu-with-a-windows-forms-notifyicon-component) provides the native menu without a separate UI runtime. Status refreshes on opening the menu and after actions. Companion status matches the bundled runtime and a desktop process on the same port. It does not claim that a particular editor is connected.
 
 - [Electron](https://www.electronjs.org/docs/latest/api/command-line-switches) documents adding the debugging switch before app readiness. A session hook can start a companion later but cannot supply the missing switch to this running build.
 - [Windows activation](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-iapplicationactivationmanager-activateapplication) takes a packaged application ID and arguments. We keep the existing package identity and profile.

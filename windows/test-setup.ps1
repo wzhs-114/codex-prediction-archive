@@ -26,6 +26,10 @@ try {
         & $test --check-public-releases
         if ($LASTEXITCODE -ne 0) {throw 'Public release check failed'}
     }
+    & $compiler @flags /r:System.Drawing.dll /main:TrayTests "/out:$out\tray-tests.exe" @core windows\Tray.cs windows\TrayTests.cs
+    if ($LASTEXITCODE -ne 0) {throw 'Tray test build failed'}
+    & "$out\tray-tests.exe" (Join-Path $out 'ui')
+    if ($LASTEXITCODE -ne 0) {throw 'Tray menu checks failed'}
     $flags += @('/r:System.Xaml.dll',"/r:$fw\WPF\WindowsBase.dll","/r:$fw\WPF\PresentationCore.dll",
         "/r:$fw\WPF\PresentationFramework.dll",'/resource:windows\launcher.ico,SetupLogo',
         '/resource:windows\Setup.xaml,SetupLayout')

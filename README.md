@@ -21,13 +21,13 @@ Ever started typing a follow-up before Codex finished? The suggestion can disapp
 2. Save your work and fully quit Codex, including the tray icon. Double-click **`Codex Predictions.exe`**. It starts the official desktop using your normal profile. It leaves existing windows alone.
 3. Open a local chat with [composer predictions](https://help.openai.com/en/articles/20001601-composer-predictions) enabled. Type your next thought while Codex is replying. When **Ready** appears, click **Prediction**. Your draft stays in the editor.
 
-Use this launcher whenever you want the panel after a full quit. To return to stock, quit completely and open Codex from the Start menu. The portable launcher leaves shortcuts and the official installation alone. Both EXEs are unsigned.
+Use this launcher whenever you want the panel after a full quit. The optional **Codex Predictions Tray.exe** provides a right-click menu without opening Codex. To return to stock, quit completely and open Codex from the Start menu. The portable launchers leave shortcuts and the official installation alone. The three EXEs are unsigned.
 
 ### Optional Windows shortcuts and upgrades
 
 - **Codex Predictions Setup.exe** can add a separate desktop shortcut or back up and redirect an eligible Codex desktop shortcut you select. Uncheck it and apply to restore the original. Pinned apps and custom launchers stay as they are.
-- Managed shortcuts point to a fixed per-user installation. For an upgrade, fully quit Codex, extract the new full ZIP into a fresh folder and run its Setup. Review your existing choices and click **Upgrade**. Portable users can launch directly from the new folder. Both modes keep the same local history.
-- After a fixed install, the prediction panel's **Settings → Windows sign-in** switch changes this tool's sign-in entry without reopening Setup. Setup remains the recovery path when the panel is unavailable or the install has not been created yet. Only **Check for updates** contacts the GitHub API. Opening the release page is a separate click. Nothing is downloaded or installed automatically. See [START](windows/START.md) for sign-in conflicts, troubleshooting and removal.
+- Managed shortcuts point to a fixed per-user installation. For an upgrade, exit the prediction tray and fully quit Codex, extract the new full ZIP into a fresh folder and run its Setup. Review your existing choices and click **Upgrade**. Portable users can launch directly from the new folder. Both modes keep the same local history.
+- After a fixed install, the prediction panel's **Settings** page has separate switches for the tray and for starting Codex with predictions at Windows sign-in. The tray also exposes both switches from its right-click menu. Both apply at the next Windows sign-in. A detected competing Codex entry takes priority. If Codex is already running without the panel, save your work, fully quit, then launch it from the prediction tray. Setup remains the recovery path when the panel or tray is unavailable. Only **Check for updates** contacts the GitHub API. Opening the release page is a separate click. Nothing is downloaded or installed automatically. See [START](windows/START.md) for conflicts, status messages, troubleshooting and removal.
 
 ## What you can do
 
@@ -80,13 +80,13 @@ Independent project, unaffiliated with OpenAI. Source available under **MIT + NO
 2. 保存工作，完全退出 Codex，包括托盘里的实例。双击 **`Codex Predictions.exe`**。它会沿用原有配置打开官方客户端，遇到已经运行的窗口会停下。
 3. 在已启用[自动预测](https://help.openai.com/en/articles/20001601-composer-predictions)的本地对话中，趁回复还在进行，先写下一句话。出现「就绪」后，点击「本轮预测」即可查看，草稿留在原处。
 
-完全退出后，想使用面板就从这个 EXE 启动。想恢复原版可从开始菜单打开官方应用。便携启动保留原有快捷方式和客户端文件。两个 EXE 均未签名。
+完全退出后，想使用面板就从这个 EXE 启动。可选的 **Codex Predictions Tray.exe** 在通知区域提供右键菜单。启动托盘本身不会打开 Codex。想恢复原版可从开始菜单打开官方应用。便携启动保留原有快捷方式和客户端文件。三个 EXE 均未签名。
 
 ### 可选的快捷方式与升级
 
 - **Codex Predictions Setup.exe** 可以创建独立桌面快捷方式，也可以备份并接管你选中的官方桌面快捷方式。取消勾选并应用即可恢复原件。任务栏固定项和自定义启动器保持原样。
-- 托管的快捷方式指向当前 Windows 用户的固定安装目录。升级时完全退出 Codex，把新版完整 ZIP 解压到新目录，打开里面的 Setup，核对沿用的选项后点「升级」。便携用户直接从新目录启动即可。两种方式沿用同一份本地历史。
-- 完成固定安装后，预测面板的「设置 → 登录 Windows」可以直接开关本工具的登录自启，不必再次打开 Setup。面板不可用或还没完成安装时，Setup 仍是恢复入口。点击「检查更新」才会查询 GitHub，另点「打开发布页」才会跳转，不自动下载或安装。[启动说明](windows/START.md)提供自启冲突、异常处理和卸载方法。
+- 托管的快捷方式指向当前 Windows 用户的固定安装目录。升级时退出预测托盘并完全退出 Codex，把新版完整 ZIP 解压到新目录，打开里面的 Setup，核对沿用的选项后点「升级」。便携用户直接从新目录启动即可。两种方式沿用同一份本地历史。
+- 完成固定安装后，预测面板「设置」里分别提供「登录后启动预测托盘」和「登录后启动 Codex」两个开关。托盘右键菜单也能切换这两项。两个开关在下次登录 Windows 时生效。检测到其他 Codex 自启入口时，本工具会让它优先启动。已经打开的 Codex 若没有预测面板，请保存工作并完全退出，再从预测托盘启动。面板或托盘不可用时，Setup 仍是恢复入口。点击「检查更新」才会查询 GitHub，另点「打开发布页」才会跳转，不自动下载或安装。[启动说明](windows/START.md)提供冲突提示、状态说明、异常处理和卸载方法。
 
 ### 面板怎么用
 

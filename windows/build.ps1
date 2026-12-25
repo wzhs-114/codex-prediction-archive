@@ -24,6 +24,8 @@ try {
     [void][IO.Directory]::CreateDirectory((Join-Path $app 'dist'))
     & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /r:System.Management.dll /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll "/win32icon:$icon" "/out:$out\Codex Predictions.exe" windows\Launcher.cs windows\DesktopIntegration.cs
     if ($LASTEXITCODE -ne 0) {throw 'Launcher build failed.'}
+    & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /main:Tray /r:System.Management.dll /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll "/win32icon:$icon" "/out:$out\Codex Predictions Tray.exe" windows\Tray.cs windows\Launcher.cs windows\DesktopIntegration.cs windows\Installer.cs
+    if ($LASTEXITCODE -ne 0) {throw 'Tray build failed.'}
     Copy-Item -LiteralPath $Runtime -Destination (Join-Path $app 'node.exe')
     Copy-Item -LiteralPath $NodeLicense -Destination (Join-Path $app 'NODE-LICENSE.txt')
     Copy-Item -LiteralPath 'archive.mjs','preview.mjs','companion.mjs','attach.mjs' -Destination $app
