@@ -54,6 +54,12 @@ export function resolveLanguage(choice,tag){
   if(choice==='zh'||choice==='en')return choice;
   return /^zh(?:[-_]|$)/i.test(tag?.trim()??'')?'zh':'en';
 }
+// Both languages use the same compact local clock. Keep the stored instant intact.
+function historyTime(received){
+  const d=new Date(received);
+  const pad=n=>String(n).padStart(2,'0');
+  return `${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 export function preferences(storage) {
   function read(key,choices,fallback) {
     try {
@@ -458,16 +464,14 @@ export function mountPanel(options) {
   let timer, destroyed=false, watching=false, full=false, drag, selection;
   let previewing=false, leaveTimer;
   const viewport=win.visualViewport;
-  let language,t,dates;
+  let language,t;
   const historyLabels=new Map();
   function localize(){
     const next=resolveLanguage(prefs.language,doc.documentElement?.lang);
     if(language===next)return;
     language=next;
     t=messages[next];
-    const locale=next==='zh'?'zh-CN':'en';
-    surface.setAttribute('lang',locale);
-    dates=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'medium'});
+    surface.setAttribute('lang',next==='zh'?'zh-CN':'en');
     historyButton.textContent=t.history;
     gear.setAttribute('aria-label',t.settings);
     gear.setAttribute('title',t.settings);
@@ -643,8 +647,8 @@ export function mountPanel(options) {
       historyLabel(info,()=>rows.length?t.hint:t.noRecords);
       if(cursor)historyLabel(action(records,'newest','',()=>list()),()=>t.newest);
       for(const row of rows){
-        const button=action(records,'record','',()=>{detail=row;show('detail')});
-        historyLabel(button,()=>dates.format(row.received)+' · '+row.text.slice(0,90));
+        const label=historyTime(row.received)+' · '+row.text.slice(0,90);
+        action(records,'record',label,()=>{detail=row;show('detail')});
       }
       if(more)historyLabel(action(records,'older','',()=>list(rows.at(-1).id)),()=>t.older);
     }catch{if(!destroyed&&id===revision)historyLabel(info,()=>t.failure)}

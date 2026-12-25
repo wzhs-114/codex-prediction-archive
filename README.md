@@ -12,12 +12,12 @@ Ever started typing a follow-up before Codex finished? The suggestion can disapp
 
 ## Start on Windows
 
-**v0.2.0 · Windows x64 · Microsoft Store package `26.1218.6710.0` only.** The supported desktop build is `26.1218.51550` (48034). This tool depends on private desktop interfaces. An app update may require a new compatible build.
+**v0.3.0 · Windows x64 · Microsoft Store package `26.1218.6710.0` only.** The supported desktop build is `26.1218.51550` (48034). This tool depends on private desktop interfaces. An app update may require a new compatible build.
 
 > [!IMPORTANT]
 > Use a trusted computer. The launcher opens a random debugging port on `127.0.0.1`. Other programs on the same computer could use it to control the window. Fully quit Codex to close the port, even if the panel failed to load. Local history starts **on for 30 days** for a new user and stores prediction text **unencrypted**.
 
-1. Get **`Codex-Prediction-Archive-v0.2.0-windows-x64.zip`** from [Releases](https://github.com/wzhs-114/codex-prediction-archive/releases). Extract the whole ZIP. Leave the `app` folder next to the EXE. The runtime is included.
+1. Get **`Codex-Prediction-Archive-v0.3.0-windows-x64.zip`** from [Releases](https://github.com/wzhs-114/codex-prediction-archive/releases). Extract the whole ZIP. Leave the `app` folder next to the EXE. The runtime is included.
 2. Save your work and fully quit Codex, including the tray icon. Double-click **`Codex Predictions.exe`**. It starts the official desktop using your normal profile. It leaves existing windows alone.
 3. Open a local chat with [composer predictions](https://help.openai.com/en/articles/20001601-composer-predictions) enabled. Type your next thought while Codex is replying. When **Ready** appears, click **Prediction**. Your draft stays in the editor.
 
@@ -28,7 +28,7 @@ Use this launcher whenever you want the panel after a full quit. To return to st
 | Action | Result |
 | --- | --- |
 | Click the text or **Copy** | Copies the full prediction. Drag to select instead. Nothing is pasted or sent. |
-| Open **History** | Revisit predictions recorded for the current chat. Select one to see its full text. |
+| Open **History** | See this chat’s predictions with compact local timestamps such as `2026.12.25 10:47`. Select a row to read the full text. Entries from the same minute stay separate. |
 | Choose **Visibility** | Always, Smart hide during replies, or Hover only. Hover over the button to reveal it. |
 | Choose **Layout** | Compact, Standard, or Full width. In Full width, hovering over a hidden button previews the prediction. Click to keep it open. |
 | Choose **Language** | Follow Codex, English or 中文. The panel follows the desktop color scheme. Prediction text stays in its original language. |
@@ -65,12 +65,12 @@ Independent project, unaffiliated with OpenAI. Source available under **MIT + NO
 
 ### 在 Windows 上使用
 
-**v0.2.0 仅适配 Windows x64 微软商店包 `26.1218.6710.0`**，对应客户端 `26.1218.51550`、构建号 `48034`。工具依赖客户端内部接口，官方更新后可能需要等待适配。
+**v0.3.0 仅适配 Windows x64 微软商店包 `26.1218.6710.0`**，对应客户端 `26.1218.51550`、构建号 `48034`。工具依赖客户端内部接口，官方更新后可能需要等待适配。
 
 > [!IMPORTANT]
 > 请在可信电脑上使用。启动器会在 `127.0.0.1` 开启随机调试端口，其他本机程序也可能借此控制窗口。即使面板没有加载成功，也要完全退出 Codex 才能关闭端口。新身份默认开启本地记录，**预测原文以明文保存 30 天**。
 
-1. 在 [Releases](https://github.com/wzhs-114/codex-prediction-archive/releases) 下载 **`Codex-Prediction-Archive-v0.2.0-windows-x64.zip`** 并完整解压。保留 EXE 旁边的 `app` 目录，运行时已包含在内。
+1. 在 [Releases](https://github.com/wzhs-114/codex-prediction-archive/releases) 下载 **`Codex-Prediction-Archive-v0.3.0-windows-x64.zip`** 并完整解压。保留 EXE 旁边的 `app` 目录，运行时已包含在内。
 2. 保存工作，完全退出 Codex，包括托盘里的实例。双击 **`Codex Predictions.exe`**。它会沿用原有配置打开官方客户端，遇到已经运行的窗口会停下。
 3. 在已启用[自动预测](https://help.openai.com/en/articles/20001601-composer-predictions)的本地对话中，趁回复还在进行，先写下一句话。出现「就绪」后，点击「本轮预测」即可查看，草稿留在原处。
 
@@ -81,7 +81,7 @@ Independent project, unaffiliated with OpenAI. Source available under **MIT + NO
 | 操作 | 效果 |
 | --- | --- |
 | 点击正文或「复制」 | 复制完整原文。拖选可选中文字。不会粘贴或发送。 |
-| 打开「历史」 | 回看当前对话已记录的预测，点击一条查看全文。 |
+| 打开「历史」 | 回看当前对话的预测。列表按本地时间显示为 `2026.12.25 10:47`，同一分钟内的多条记录仍各占一行，点击查看全文。 |
 | 调整「显示时机」 | 一直常驻、回复时智能隐藏、始终默认隐藏。悬停按钮可唤出。 |
 | 调整「展示样式」 | 极简、标准、同宽。同宽时悬停隐藏按钮可预览，点击可固定展开。 |
 | 调整「界面语言」 | 跟随 Codex、English 或中文。配色跟随客户端深浅模式，预测原文不翻译。 |

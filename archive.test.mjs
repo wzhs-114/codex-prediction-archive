@@ -77,6 +77,21 @@ test('on-disk reopen, exact originals, principal/thread isolation, switch, expir
   }
 });
 
+test('predictions received within a minute keep millisecond timestamps and separate IDs',()=>{
+  const start=Date.UTC(2026,11,25,10,47);
+  let time=start+1001;
+  const db=openArchive(':memory:',()=>time);
+  try{
+    db.execute(save(scope,'first'));
+    time=start+59999;
+    db.execute(save({...scope,latestTurnId:'second'},'second'));
+    const [latest,earlier]=rows(db);
+    assert.ok(latest.id>earlier.id);
+    assert.deepEqual([latest.received,earlier.received],[start+59999,start+1001]);
+    assert.deepEqual([latest.text,earlier.text],['second','first']);
+  }finally{db.close()}
+});
+
 test('reject bad principals, remote hosts, drafts, running and mismatched turns, paginate by id',()=>{
   const db=openArchive(':memory:');
   try{

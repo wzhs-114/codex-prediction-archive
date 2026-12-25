@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,
   args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND']});
 try{
-  const page=await browser.newPage({serviceWorkers:'block',viewport:{width:850,height:740}});
+  const page=await browser.newPage({serviceWorkers:'block',viewport:{width:850,height:740},timezoneId:'Asia/Shanghai'});
   page.setDefaultTimeout(4000);
   await page.route('**/*',route=>route.request().url()==='https://fixture.invalid/'
     ?route.fulfill({contentType:'text/html',body:`<!DOCTYPE html><html lang="zh-CN"><meta charset=utf-8>
@@ -210,7 +210,11 @@ async function checkLanguageAndTheme(page,act){
         archive:async action=>{
           if(action==='list'){
             window.calls++;
-            return {rows:[{text:'原文 Draft',received:1700000000000}],more:true};
+            return {rows:[
+              {text:'原文 Draft',received:Date.UTC(2026,0,1,16,4,59,999)},
+              {text:'Earlier',received:Date.UTC(2026,0,1,16,4,1)},
+              {text:'Yesterday',received:Date.UTC(2026,0,1,15,59,59)}
+            ],more:true};
           }
           return {enabled:true,days:30};
         }});
@@ -239,11 +243,18 @@ async function checkLanguageAndTheme(page,act){
   await page.evaluate(()=>document.body.style.setProperty('--color-token-dropdown-background','#eceef0'));
   assert.equal(await bg(),'rgb(236, 238, 240)');
   await act('history').click();
-  await act('record').waitFor();
+  await act('record').first().waitFor();
+  const labels=['2026.01.02 00:04 · 原文 Draft','2026.01.02 00:04 · Earlier','2026.01.01 23:59 · Yesterday'];
+  assert.deepEqual(await act('record').allTextContents(),labels);
   await setLang('zh-Hans-CN');
   assert.equal(await act('older').textContent(),'更早记录');
+  assert.deepEqual(await act('record').allTextContents(),labels);
   assert.equal(await page.evaluate(()=>window.calls),1);
-  await act('record').click();
+  await act('record').nth(1).click();
+  await act('copy').click();
+  assert.equal(await page.evaluate(()=>lastCopy),'Earlier');
+  await act('back').click();
+  await act('record').first().click();
   await act('settings').click();
   await act('language-en').click();
   assert.equal(await lang(),'en');
