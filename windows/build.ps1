@@ -1,10 +1,12 @@
 param(
     [Parameter(Mandatory=$true)][string]$Destination,
     [Parameter(Mandatory=$true)][string]$NodeLicense,
-    [string]$Runtime = (Get-Command node.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    [string]$Runtime = (Get-Command node.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source,
+    [string]$LauncherIcon = (Join-Path $PSScriptRoot 'launcher.ico')
 )
 $ErrorActionPreference = 'Stop'
 $source = Split-Path -Parent $PSScriptRoot
+$icon = (Get-Item -LiteralPath $LauncherIcon -ErrorAction Stop).FullName
 $out = [IO.Path]::GetFullPath($Destination)
 if (Test-Path -LiteralPath $out) {throw 'Choose a new output directory.'}
 $signature = Get-AuthenticodeSignature -LiteralPath $Runtime
@@ -20,7 +22,7 @@ try {
     if ($LASTEXITCODE -ne 0) {throw 'Build failed.'}
     $app = Join-Path $out 'app'
     [void][IO.Directory]::CreateDirectory((Join-Path $app 'dist'))
-    & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /r:System.Management.dll /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll "/out:$out\Codex Predictions.exe" windows\Launcher.cs
+    & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /r:System.Management.dll /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll "/win32icon:$icon" "/out:$out\Codex Predictions.exe" windows\Launcher.cs
     if ($LASTEXITCODE -ne 0) {throw 'Launcher build failed.'}
     Copy-Item -LiteralPath $Runtime -Destination (Join-Path $app 'node.exe')
     Copy-Item -LiteralPath $NodeLicense -Destination (Join-Path $app 'NODE-LICENSE.txt')

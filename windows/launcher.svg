@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="tile" x1="0.18" y1="0" x2="0.76" y2="1">
+      <stop stop-color="#27bcdf"/>
+      <stop offset=".45" stop-color="#197ae5"/>
+      <stop offset="1" stop-color="#393ec1"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#c4faff" stop-opacity=".55"/>
+      <stop offset=".65" stop-color="#8cafff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="6" width="120" height="119" rx="32" fill="#253596"/>
+  <rect x="4" y="3" width="120" height="119" rx="32" fill="url(#tile)"/>
+  <rect x="5" y="4" width="118" height="117" rx="31" fill="none" stroke="url(#edge)" stroke-width="2"/>
+  <!-- The panel's speech bubble and two lines, fitted to the 16 px icon grid. -->
+  <g fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M44 28H84Q100 28 100 44V72Q100 88 84 88H61L42 101V88Q28 87 28 72V44Q28 28 44 28Z"/>
+    <path d="M48 49H80M48 68H64"/>
+    <path d="M80 68h.1" stroke="#95fff5"/>
+  </g>
+</svg>

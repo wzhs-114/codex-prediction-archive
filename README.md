@@ -17,7 +17,7 @@ Ever started typing a follow-up before Codex finished? The suggestion can disapp
 > [!IMPORTANT]
 > Use a trusted computer. The launcher opens a random debugging port on `127.0.0.1`. Other programs on the same computer could use it to control the window. Fully quit Codex to close the port, even if the panel failed to load. Local history starts **on for 30 days** for a new user and stores prediction text **unencrypted**.
 
-1. Get **`Codex-Prediction-Archive-v0.3.0-windows-x64.zip`** from [Releases](https://github.com/wzhs-114/codex-prediction-archive/releases). Extract the whole ZIP. Leave the `app` folder next to the EXE. The runtime is included.
+1. Get the [Windows ZIP with the speech bubble icon](https://github.com/wzhs-114/codex-prediction-archive/releases/download/v0.3.0/Codex-Prediction-Archive-v0.3.0-windows-x64-icon.zip). Extract the whole ZIP. Leave the `app` folder next to the EXE. The runtime is included.
 2. Save your work and fully quit Codex, including the tray icon. Double-click **`Codex Predictions.exe`**. It starts the official desktop using your normal profile. It leaves existing windows alone.
 3. Open a local chat with [composer predictions](https://help.openai.com/en/articles/20001601-composer-predictions) enabled. Type your next thought while Codex is replying. When **Ready** appears, click **Prediction**. Your draft stays in the editor.
 
@@ -70,7 +70,7 @@ Independent project, unaffiliated with OpenAI. Source available under **MIT + NO
 > [!IMPORTANT]
 > 请在可信电脑上使用。启动器会在 `127.0.0.1` 开启随机调试端口，其他本机程序也可能借此控制窗口。即使面板没有加载成功，也要完全退出 Codex 才能关闭端口。新身份默认开启本地记录，**预测原文以明文保存 30 天**。
 
-1. 在 [Releases](https://github.com/wzhs-114/codex-prediction-archive/releases) 下载 **`Codex-Prediction-Archive-v0.3.0-windows-x64.zip`** 并完整解压。保留 EXE 旁边的 `app` 目录，运行时已包含在内。
+1. 下载[带对话气泡图标的 Windows 便携包](https://github.com/wzhs-114/codex-prediction-archive/releases/download/v0.3.0/Codex-Prediction-Archive-v0.3.0-windows-x64-icon.zip) 并完整解压。保留 EXE 旁边的 `app` 目录，运行时已包含在内。
 2. 保存工作，完全退出 Codex，包括托盘里的实例。双击 **`Codex Predictions.exe`**。它会沿用原有配置打开官方客户端，遇到已经运行的窗口会停下。
 3. 在已启用[自动预测](https://help.openai.com/en/articles/20001601-composer-predictions)的本地对话中，趁回复还在进行，先写下一句话。出现「就绪」后，点击「本轮预测」即可查看，草稿留在原处。
 

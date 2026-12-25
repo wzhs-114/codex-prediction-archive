@@ -12,6 +12,12 @@ $check.ExitCode
 
 Use a fresh destination and keep the folder intact. Only the browser bundle, companion modules, launcher, runtime, notices and [instructions](START.md) belong in the portable folder. Local history stays under the user profile. This build does not sign the launcher or create a public release.
 
+## Launcher icon
+
+The compiler embeds [launcher.ico](launcher.ico) in the EXE. It contains ten sizes from 16 to 256 pixels. The portable folder needs no separate icon file. To rebuild the icon after changing [launcher.svg](launcher.svg), set `CHROME_PATH` to a local Chrome executable and run `node tools/build-icon.mjs` from the repository root. Normal builds use the checked-in ICO and do not need Chrome.
+
+For a personal build, pass `-LauncherIcon` with the path to your own multi-size ICO. Leave this option out for distribution.
+
 ## Checks
 
 `--check` stops before activation, does not attach, and does not access prediction history. Exit 0 means the pinned package and runtime files were found and no existing desktop was detected. Exit 2 means unsupported package, 3 an existing desktop, 4 missing files or incompatible runtime, 7 a concurrent startup, and 8 a system error. Normal launch also checks the new PID, package, path, command line, port ownership, browser identity and target page. Exit 5 or 6 means verification or panel startup could not be confirmed. The launcher never kills the official app. Quit it completely to close the debugging port, including on failure.
