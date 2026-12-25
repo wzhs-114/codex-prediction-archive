@@ -1,0 +1,223 @@
+// Build with the .NET Framework compiler on Windows. No elevation, shell
+// replacement, persistent hooks, or writes to the desktop installation.
+using System;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Management;
+using System.Net;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+using System.Collections.Generic;
+
+internal static class Launcher {
+    const string Family = "OpenAI.Codex_2p2nqsd0c76g0";
+    const string FullName = "OpenAI.Codex_26.1218.6710.0_x64__2p2nqsd0c76g0";
+    static readonly string Folder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app");
+    static readonly string Node = Path.Combine(Folder, "node.exe");
+    static readonly string Data = Path.Combine(Environment.GetFolderPath(
+        Environment.SpecialFolder.LocalApplicationData), "CodexPredictionArchive");
+    static readonly bool Chinese = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh";
+
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, ExactSpelling=true)]
+    static extern int GetPackagePathByFullName(string name, ref uint length, StringBuilder path);
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, ExactSpelling=true)]
+    static extern int GetPackageFullName(IntPtr process, ref uint length, StringBuilder name);
+    [ComImport, Guid("2E941141-7F97-4756-BA1D-9DECDE894A3D"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface Activation {
+        [PreserveSig] int ActivateApplication(
+            [MarshalAs(UnmanagedType.LPWStr)] string appId,
+            [MarshalAs(UnmanagedType.LPWStr)] string args, uint options, out int pid);
+    }
+
+    static string DesktopPath() {
+        var path = new StringBuilder(4096);
+        uint length = (uint)path.Capacity;
+        if (GetPackagePathByFullName(FullName, ref length, path) != 0) return null;
+        string exe = Path.Combine(path.ToString(), "app", "ChatGPT.exe");
+        return File.Exists(exe) ? exe : null;
+    }
+
+    internal static bool IsMain(string command) {
+        return String.IsNullOrWhiteSpace(command) || !Regex.IsMatch(command, @"(?:^|\s)--type=");
+    }
+
+    static bool AlreadyRunning() {
+        using (var query = new ManagementObjectSearcher(
+            "SELECT CommandLine FROM Win32_Process WHERE Name='ChatGPT.exe' AND SessionId=" +
+            Process.GetCurrentProcess().SessionId))
+        using (var rows = query.Get()) {
+            foreach (var row in rows) if (IsMain((string)row["CommandLine"])) return true;
+            return false;
+        }
+    }
+
+    internal static string Arguments(int port) {
+        if (port < 1024 || port > 65535) throw new ArgumentOutOfRangeException("port");
+        return "--remote-debugging-address=127.0.0.1 --remote-debugging-port=" + port;
+    }
+
+    static int Port() {
+        var socket = new TcpListener(IPAddress.Loopback, 0);
+        try {
+            socket.ExclusiveAddressUse = true;
+            socket.Start();
+            return ((IPEndPoint)socket.LocalEndpoint).Port;
+        } finally { socket.Stop(); }
+    }
+
+    static int Activate(int port) {
+        var cls = Type.GetTypeFromCLSID(new Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C"), true);
+        var manager = (Activation)Activator.CreateInstance(cls);
+        try {
+            int pid;
+            int result = manager.ActivateApplication(Family + "!App", Arguments(port), 2, out pid);
+            Marshal.ThrowExceptionForHR(result);
+            return pid;
+        } finally { Marshal.FinalReleaseComObject(manager); }
+    }
+
+    internal static bool ExactCommand(string command, int port) {
+        return IsMain(command) && !String.IsNullOrEmpty(command)
+            && Regex.IsMatch(command, @"(?:^|\s)--remote-debugging-address=127\.0\.0\.1(?:\s|$)")
+            && Regex.IsMatch(command, @"(?:^|\s)--remote-debugging-port=" + port + @"(?:\s|$)")
+            && Regex.Matches(command, "--remote-debugging-").Count == 2
+            && !Regex.IsMatch(command, "--(user-data-dir|profile-directory)", RegexOptions.IgnoreCase);
+    }
+
+    static bool SameInstance(Process desktop, string exe, int port) {
+        if (desktop.HasExited || desktop.SessionId != Process.GetCurrentProcess().SessionId) return false;
+        uint length = 512;
+        var package = new StringBuilder((int)length);
+        if (GetPackageFullName(desktop.Handle, ref length, package) != 0 ||
+            package.ToString() != FullName) return false;
+        using (var row = new ManagementObject("Win32_Process.Handle='" + desktop.Id + "'")) {
+            return String.Equals((string)row["ExecutablePath"], exe, StringComparison.OrdinalIgnoreCase)
+                && ExactCommand((string)row["CommandLine"], port);
+        }
+    }
+
+    internal static bool OwnerMatches(int count, string address, int owner, int pid) {
+        return count == 1 && address == "127.0.0.1" && owner == pid;
+    }
+
+    internal static bool Listening(int port, int pid) {
+        using (var query = new ManagementObjectSearcher(@"root\StandardCimv2",
+            "SELECT LocalAddress, OwningProcess FROM MSFT_NetTCPConnection WHERE State=2 AND LocalPort=" + port))
+        using (var rows = query.Get()) {
+            int count = 0, owner = 0;
+            string address = null;
+            foreach (var row in rows) {
+                ++count;
+                owner = Convert.ToInt32(row["OwningProcess"]);
+                address = (string)row["LocalAddress"];
+            }
+            if (count == 0) return false;
+            if (!OwnerMatches(count, address, owner, pid)) throw new InvalidOperationException();
+            return true;
+        }
+    }
+
+    static string Browser(int port) {
+        var req = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:" + port + "/json/version");
+        req.Proxy = null;
+        req.AllowAutoRedirect = false;
+        req.Timeout = req.ReadWriteTimeout = 1200;
+        using (var reply = (HttpWebResponse)req.GetResponse())
+        using (var reader = new StreamReader(reply.GetResponseStream())) {
+            if (reply.StatusCode != HttpStatusCode.OK) throw new InvalidOperationException();
+            char[] buf = new char[16384];
+            int n = reader.ReadBlock(buf, 0, buf.Length);
+            if (n == buf.Length) throw new InvalidOperationException();
+            var obj = new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(new string(buf,0,n));
+            string endpoint = obj["webSocketDebuggerUrl"] as string;
+            string prefix = "ws://127.0.0.1:" + port + "/devtools/browser/";
+            Guid id;
+            if (endpoint == null || !endpoint.StartsWith(prefix, StringComparison.Ordinal)
+                || !Guid.TryParseExact(endpoint.Substring(prefix.Length), "D", out id))
+                throw new InvalidOperationException();
+            return id.ToString("D");
+        }
+    }
+
+    static bool StartCompanion(int port, string browser) {
+        var info = new ProcessStartInfo(Node, "attach.mjs " + port + " " + browser) {
+            WorkingDirectory = Folder, UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardOutput = true
+        };
+        info.EnvironmentVariables.Remove("NODE_OPTIONS");
+        info.EnvironmentVariables.Remove("NODE_PATH");
+        info.EnvironmentVariables["NODE_USE_ENV_PROXY"] = "0";
+        info.EnvironmentVariables["CPA_STORAGE"] = Data;
+        using (var child = Process.Start(info)) {
+            var result = child.StandardOutput.ReadLineAsync();
+            return result.Wait(35000) && result.Result == "READY" && !child.HasExited;
+        }
+    }
+
+    static int Run(bool check) {
+        string exe = DesktopPath();
+        if (exe == null) return 2;
+        foreach (var item in new[] { "node.exe", "attach.mjs", "archive.mjs", "companion.mjs",
+                                     "preview.mjs", @"dist\archive.js" })
+            if (!File.Exists(Path.Combine(Folder,item))) return 4;
+        if (FileVersionInfo.GetVersionInfo(Node).FileMajorPart != 24) return 4;
+        if (AlreadyRunning()) return 3;
+        if (check) return 0;
+
+        int port = Port();
+        if (AlreadyRunning()) return 3;
+        using (var desktop = Process.GetProcessById(Activate(port))) {
+            var clock = Stopwatch.StartNew();
+            while (clock.Elapsed < TimeSpan.FromSeconds(35)) {
+                if (!SameInstance(desktop,exe,port)) return 5;
+                if (Listening(port,desktop.Id)) {
+                    string browser;
+                    try { browser = Browser(port); }
+                    catch (WebException) { Thread.Sleep(300); continue; }
+                    if (!SameInstance(desktop,exe,port) || !Listening(port,desktop.Id)) return 5;
+                    return StartCompanion(port,browser) ? 0 : 6;
+                }
+                Thread.Sleep(300);
+            }
+            return 5;
+        }
+    }
+
+    static string Message(int code) {
+        switch (code) {
+            case 2: return Chinese ? "仅支持 Windows 商店版 Codex 26.1218.6710.0。请检查版本。"
+                : "This preview requires Codex 26.1218.6710.0 from the Microsoft Store.";
+            case 3: return Chinese ? "Codex 已在运行，当前窗口保持不变。若已看到预测面板，直接使用即可。否则请保存工作，完全退出 Codex（包括托盘），再双击此入口。"
+                : "Codex is already running. If the panel is present, keep using it. Otherwise save your work, fully quit Codex (including the tray), then open this launcher.";
+            case 4: return Chinese ? "文件缺失或运行时不匹配。请解压整个文件夹后重试。"
+                : "Missing files or incompatible runtime. Extract the whole folder before starting.";
+            default: return Chinese ? "未能确认预测面板已就绪。不会关闭你的窗口。请完全退出 Codex 以关闭可能已开启的本地调试端口。"
+                : "Could not confirm that the panel is ready. No windows were closed. Fully quit Codex to close any local debugging port opened during startup.";
+        }
+    }
+
+    [STAThread]
+    public static int Main(string[] args) {
+        bool check = args.Length == 1 && args[0] == "--check";
+        if (!check && args.Length != 0) return 1;
+        int status;
+        try {
+            bool first;
+            using (var gate = new Mutex(true, @"Local\CodexPredictionArchive.Boot", out first)) {
+                if (!first) return 7;
+                try { status = Run(check); }
+                finally { gate.ReleaseMutex(); }
+            }
+        } catch { status = 8; }
+        if (!check && status != 0)
+            MessageBox.Show(Message(status), "Codex Predictions (" + status + ")",
+                            MessageBoxButtons.OK, MessageBoxIcon.Information);
+        return status;
+    }
+}

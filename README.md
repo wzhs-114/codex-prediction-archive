@@ -31,12 +31,18 @@ $env:CHROME_PATH = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
 npm run test:panel
 ```
 
-## Connect to a test window
+## Windows launcher trial
+
+See [Windows test instructions](windows/START.md). With Codex fully closed, double-click **Codex Predictions.exe** to start the official Store app and the archive companion. The launcher keeps your normal profile and opens a random loopback debugging port. **Local programs can use this port to control the window.** Use a trusted computer and fully quit Codex to close the port. The launcher leaves existing windows and shortcuts alone. No theme, hooks or scheduled tasks are installed.
+
+To [build the Windows folder](windows/BUILD.md) use the matching signed Node runtime and its license. This route targets Store package `26.1218.6710.0` on Windows x64. The same desktop build checks apply below.
+
+## Manually connect to a test window
 
 This preview targets the **local main window** of Codex for Windows, app version `26.1218.51550` (build `48034`, entry `/assets/348410.ae13680dc4.js`). It depends on private desktop interfaces. A client update can break compatibility. An unsupported build or ambiguous target prevents installation.
 
 > [!IMPORTANT]
-> You need an existing debugging endpoint for a trusted test window on your own machine. Only use a port you control, bound to `127.0.0.1`. Debugging access gives control of the page. If you do not have a verified endpoint, use the offline tests above. This project does not open ports, scan for targets, launch Codex, or patch installed files.
+> The manual commands below require a verified debugging endpoint for your own trusted test window, bound to `127.0.0.1`. Debugging access gives control of the page. These commands do not launch Codex or open a port.
 
 After building, choose **one** mode. In PowerShell, enter your verified port once (1024–65535).
 
@@ -63,7 +69,7 @@ Detach before switching modes. Use **Ctrl+C** in the archive terminal to stop it
 
 ## Privacy
 
-Preview mode stores only display preferences in the app’s local storage. Archive mode uses Node’s built-in SQLite and creates `prediction-archive.sqlite` beside `companion.mjs`. **Prediction text is stored in plain text.** Use a private folder outside synced drives. Never share the database, its journal files or real prediction text in a bug report.
+Preview mode stores only display preferences in the app’s local storage. The manual archive command creates `prediction-archive.sqlite` beside `companion.mjs`. The Windows launcher uses `%LOCALAPPDATA%\CodexPredictionArchive\prediction-archive.sqlite` across updates. **Prediction text is stored in plain text.** Use a private folder outside synced drives. Never share the database, its journal files or real prediction text in a bug report.
 
 The database keeps hashed identity, host/thread and turn keys, timestamps, settings and the first recorded suggestion per turn. The companion does not read your draft, conversation transcript, login credentials or the official client database. It communicates with the specified loopback endpoint. Treat suggestions as untrusted text.
 
@@ -108,12 +114,18 @@ $env:CHROME_PATH = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
 npm run test:panel
 ```
 
-### 连接测试窗口
+### Windows 轻量启动器试用
+
+参阅[启动说明](windows/START.md)。完全退出 Codex 后双击 **Codex Predictions.exe**，即可启动商店版客户端和预测伴随程序。保留原有配置，使用随机的本机调试端口。**其他本地程序也可能通过该端口控制窗口。** 仅在可信电脑上使用，完全退出 Codex 后端口才会关闭。启动器不会替换旧图标、结束已有窗口或安装主题、钩子和计划任务。
+
+[构建说明](windows/BUILD.md)中列出了所需运行时和许可。试用版仅适配 Windows x64 商店包 `26.1218.6710.0`，还需通过下方的桌面构建检查。
+
+### 手动连接测试窗口
 
 当前仅面向 Windows 版 Codex 的**本地主窗口**，应用版本 `26.1218.51550`，构建号 `48034`，入口为 `/assets/348410.ae13680dc4.js`。工具依赖桌面客户端内部接口，升级后可能失效。版本不匹配或无法唯一确定目标页面时，工具会拒绝挂载。
 
 > [!IMPORTANT]
-> 连接前，请确认你自己的可信测试窗口已经提供仅绑定到 `127.0.0.1` 的本机调试端口。调试连接具有页面控制权限。无法确认端口归属时，请只做离线测试。本项目不会开启端口、扫描目标、启动 Codex 或修改客户端安装文件。
+> 下方手动命令要求你自己的可信测试窗口已经提供仅绑定到 `127.0.0.1` 的本机调试端口。调试连接具有页面控制权限。这些命令不会启动 Codex 或开启端口。
 
 完成构建后，在 PowerShell 中输入已核实的端口号，范围为 1024 至 65535。随后选择一种模式。
 
@@ -140,7 +152,7 @@ $port = Read-Host '本机 Codex 测试端口'
 
 ### 数据与隐私
 
-一次性预览只在应用本地存储中保存显示偏好。历史模式使用 Node 内置 SQLite，在 `companion.mjs` 旁创建 `prediction-archive.sqlite`。**预测原文以明文保存在本机。** 请放在不会自动同步的私人目录，反馈问题时不要上传数据库及其附属文件或真实预测内容。
+一次性预览只在应用本地存储中保存显示偏好。手动历史命令在 `companion.mjs` 旁创建 `prediction-archive.sqlite`，Windows 启动器跨版本沿用 `%LOCALAPPDATA%\CodexPredictionArchive\prediction-archive.sqlite`。**预测原文以明文保存在本机。** 请放在不会自动同步的私人目录，反馈问题时不要上传数据库及其附属文件或真实预测内容。
 
 数据库保存身份、宿主与线程、来源轮次的组合摘要，以及时间、设置和每轮首次收录的预测。工具不读取草稿、完整对话、登录凭据或官方数据库。它只与指定的本机调试端点通信。预测内容始终按普通文本看待。
 
