@@ -1,0 +1,157 @@
+# Codex Prediction Archive
+
+**Read a Codex suggestion without losing the draft you’ve already started.**
+
+[简体中文](#简体中文) · [Try it offline](#try-it-offline) · [Privacy](#privacy) · [License](#license)
+
+When you start typing, a suggestion in the composer can disappear. This unofficial companion gives the prediction its own panel above the editor. Read it, copy it, or keep writing. If you choose archive mode, you can also revisit earlier predictions in the same thread.
+
+**Source preview · 0.2.0-rc.1 · Windows**
+
+The panel currently uses Simplified Chinese. No custom desktop theme is required. It only displays predictions the client has already received. It never requests a new prediction, inserts text into your draft, or sends a message.
+
+![The full-width prediction panel shows a sample suggestion above a separate, unchanged draft](docs/panel.png)
+
+*Actual panel in an offline browser fixture. Both the suggestion and draft are synthetic.*
+
+## Try it offline
+
+Use **Node.js 24** with npm. Run these commands from the repository root. The build and tests do not need a Codex account, a running desktop app or an API key.
+
+```powershell
+npm ci --ignore-scripts
+npm run build
+npm test
+```
+
+For the separate, headless UI test, point `CHROME_PATH` at an installed Chromium-based browser. The test opens an isolated page with synthetic data.
+
+```powershell
+$env:CHROME_PATH = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+npm run test:panel
+```
+
+## Connect to a test window
+
+This preview targets the **local main window** of Codex for Windows, app version `26.1218.51550` (build `48034`, entry `/assets/348410.ae13680dc4.js`). It depends on private desktop interfaces. A client update can break compatibility. An unsupported build or ambiguous target prevents installation.
+
+> [!IMPORTANT]
+> You need an existing debugging endpoint for a trusted test window on your own machine. Only use a port you control, bound to `127.0.0.1`. Debugging access gives control of the page. If you do not have a verified endpoint, use the offline tests above. This project does not open ports, scan for targets, launch Codex, or patch installed files.
+
+After building, choose **one** mode. In PowerShell, enter your verified port once (1024–65535).
+
+```powershell
+$port = Read-Host 'Local Codex test port'
+```
+
+| Mode | Command | What happens |
+| --- | --- | --- |
+| Preview | `node preview.mjs preview $port` | Attaches once and exits. The panel stays on the page without a history database. |
+| Archive | `node companion.mjs $port` | Keeps a local process running. **Recording starts enabled for a new identity**, with 30 days of retention. |
+| Detach | `node preview.mjs detach $port` | Removes the panel. Existing history and preferences stay on disk. |
+
+Detach before switching modes. Use **Ctrl+C** in the archive terminal to stop it and request removal. If the connection drops, the panel tries to detach after about 15 seconds without a heartbeat. Suspended page timers can delay this. After a page reload, attach again.
+
+## Using the panel
+
+- **本轮预测** opens the current suggestion. **就绪** means a suggestion is available. While Codex is responding, **上轮** identifies a previous suggestion. A blank panel can simply mean that no matching suggestion has arrived.
+- **复制** or a click on the text copies the full suggestion. Drag to select text without triggering a copy. Use **历史** to browse saved entries for this thread.
+- **⚙** opens settings. Pick a visibility rule (always visible, hide during replies, or reveal on hover) independently of the layout (minimal, standard, or composer width). The choices take effect immediately.
+- Hover near the top-right of the composer, or the top-left in full-width mode, to reveal a hidden control. You can also use **Tab**, **Enter** and **Esc**.
+
+## Privacy
+
+Preview mode stores only display preferences in the app’s local storage. Archive mode uses Node’s built-in SQLite and creates `prediction-archive.sqlite` beside `companion.mjs`. **Prediction text is stored in plain text.** Use a private folder outside synced drives. Never share the database, its journal files or real prediction text in a bug report.
+
+The database keeps hashed identity, host/thread and turn keys, timestamps, settings and the first recorded suggestion per turn. The companion does not read your draft, conversation transcript, login credentials or the official client database. It communicates with the specified loopback endpoint. Treat suggestions as untrusted text.
+
+- Recording and retention settings apply to the current account and user. Retention options are **1, 7, 30 or 90 days**. Expiry runs when the database is opened, during access and periodically while the companion runs.
+- Disabling recording keeps existing records. To remove the current thread’s history, choose **清空本线程** and confirm. This leaves the desktop cache untouched. To prevent later reads from recording an available suggestion again, disable recording before clearing.
+
+## Preview limits
+
+The Node tests and standalone browser test use synthetic data. They do not establish live compatibility with your signed-in client, input method, system clipboard or theme.
+
+- A prediction available only in the host cache may be omitted when its account and user cannot be verified.
+- In a simulated editor hidden and then shown by a CSS class change, a pending prediction could still appear or be saved. The intended behavior for that transition is under discussion. Use preview mode if you do not want local history.
+
+For reproducible issues, include your app build, mode, a short sequence of actions and the expected result. Use made-up text and remove personal details.
+
+## License
+
+Source available under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE). Section 2 specifies excluded parties and uses. This is an independent project with no affiliation with OpenAI.
+
+---
+
+## 简体中文
+
+**草稿已经写到一半，还想看看刚才那条灰字建议？** Codex Prediction Archive 把客户端已经收到的预测放在输入框上方。你可以读完继续写，点击复制，或开启本地历史，稍后回到同一线程查阅。
+
+当前发布的是 **Windows 源码预览版 0.2.0-rc.1**。面板使用简体中文，可独立运行，无需安装罗德岛等主题。它只展示客户端自然收到的预测，不请求额外生成，不自动填入草稿，也不代你发送消息。上图使用真实面板，建议和草稿均为合成示例。
+
+### 离线体验
+
+使用带 npm 的 **Node.js 24**，在仓库根目录执行以下命令。构建和测试无需登录 Codex、启动桌面客户端或提供 API Key。
+
+```powershell
+npm ci --ignore-scripts
+npm run build
+npm test
+```
+
+如需运行独立界面测试，将 `CHROME_PATH` 指向本机已安装的 Chromium 系浏览器。测试使用无头浏览器和隔离的合成页面。
+
+```powershell
+$env:CHROME_PATH = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+npm run test:panel
+```
+
+### 连接测试窗口
+
+当前仅面向 Windows 版 Codex 的**本地主窗口**，应用版本 `26.1218.51550`，构建号 `48034`，入口为 `/assets/348410.ae13680dc4.js`。工具依赖桌面客户端内部接口，升级后可能失效。版本不匹配或无法唯一确定目标页面时，工具会拒绝挂载。
+
+> [!IMPORTANT]
+> 连接前，请确认你自己的可信测试窗口已经提供仅绑定到 `127.0.0.1` 的本机调试端口。调试连接具有页面控制权限。无法确认端口归属时，请只做离线测试。本项目不会开启端口、扫描目标、启动 Codex 或修改客户端安装文件。
+
+完成构建后，在 PowerShell 中输入已核实的端口号，范围为 1024 至 65535。随后选择一种模式。
+
+```powershell
+$port = Read-Host '本机 Codex 测试端口'
+```
+
+| 模式 | 命令 | 效果 |
+| --- | --- | --- |
+| 一次性预览 | `node preview.mjs preview $port` | 挂载后命令退出，面板继续显示，不打开历史数据库。 |
+| 本地历史 | `node companion.mjs $port` | 保持本地进程运行。**新身份首次使用默认开启记录**，保留 30 天。 |
+| 卸载面板 | `node preview.mjs detach $port` | 移除面板，保留已有历史和显示偏好。 |
+
+切换模式前先卸载。在历史模式的终端按 **Ctrl+C** 可停止运行并请求卸载。断线后约 15 秒没有心跳时，面板会尝试自行卸载，页面计时器暂停可能使它延后。刷新页面后需要重新挂载。
+
+### 怎么用
+
+- 点击「本轮预测」查看原文。「就绪」表示已有可读建议。回答进行时，「上轮」表示正在查看上一轮的内容。未收到符合条件的预测时，面板会留空。
+- 点击正文或「复制」复制完整原文。拖选文字不会触发整段复制。「历史」用于查阅当前线程的记录。
+- 点右上角齿轮，将「一直常驻、智能隐藏、始终默认隐藏」与「极简、标准、同宽」自由组合。设置即时生效。智能隐藏只在回答进行时默认收起。
+- 把鼠标移到输入框上方靠右的按钮区即可唤出隐藏控件，同宽模式靠左。也可以用 **Tab** 聚焦、**Enter** 展开、**Esc** 收起。
+
+### 数据与隐私
+
+一次性预览只在应用本地存储中保存显示偏好。历史模式使用 Node 内置 SQLite，在 `companion.mjs` 旁创建 `prediction-archive.sqlite`。**预测原文以明文保存在本机。** 请放在不会自动同步的私人目录，反馈问题时不要上传数据库及其附属文件或真实预测内容。
+
+数据库保存身份、宿主与线程、来源轮次的组合摘要，以及时间、设置和每轮首次收录的预测。工具不读取草稿、完整对话、登录凭据或官方数据库。它只与指定的本机调试端点通信。预测内容始终按普通文本看待。
+
+- 记录开关和保留期按当前账号与用户分别管理。可选 **1、7、30、90 天**。打开数据库、访问记录及运行期间会清理到期内容。
+- 关闭记录不会删除已有数据。「清空本线程」需要再次确认，只清理当前线程的本地历史，宿主缓存仍会保留。若不希望后续重新读取时再次收录，先关闭记录再清空。
+
+### 预览版的边界
+
+Node 测试和独立浏览器测试均使用合成数据。实际登录环境、系统输入法、系统剪贴板和主题兼容性仍需实机验证。
+
+- 仅存在于宿主缓存里的预测，如果无法核对所属账号和用户，可能不会显示或保存。
+- 在模拟环境里，如果 CSS 类名变化让编辑器先隐藏再显示，之前发出的预测请求仍可能返回并显示或写入历史。这个场景的预期行为还在讨论中。如果不希望本地留存预测，请使用一次性预览。
+
+反馈问题时，请附上客户端构建号、使用模式、操作步骤与预期结果。使用虚构文本，去掉个人信息。
+
+### 许可
+
+本项目采用 [MIT + NO CLAUDE License（MITNC-1.0）](LICENSE)，以源码可用方式发布。排除对象和使用限制见许可第 2 条。本项目由社区独立开发，与 OpenAI 无隶属关系。
