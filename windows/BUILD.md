@@ -1,4 +1,4 @@
-# Windows test folder
+# Build the Windows x64 folder
 
 Run from the repository root on Windows x64 after `npm ci --ignore-scripts`. Use a signed Windows x64 Node.js 24 binary from the OpenJS Foundation and the complete LICENSE from its matching source tag. The 2026-12-25 test used [Node.js v24.20.0](https://github.com/nodejs/node/blob/v24.20.0/LICENSE). This packaging task uses the .NET Framework 4.x compiler included with Windows.
 
@@ -10,7 +10,7 @@ $check = Start-Process -FilePath "$dest\Codex Predictions.exe" -ArgumentList '--
 $check.ExitCode
 ```
 
-Use a fresh destination and keep the folder intact. Only the browser bundle, companion modules, launcher, runtime, notices and [instructions](START.md) belong in the test folder. Local history stays under the user profile. This build does not sign the launcher or create a public release.
+Use a fresh destination and keep the folder intact. Only the browser bundle, companion modules, launcher, runtime, notices and [instructions](START.md) belong in the portable folder. Local history stays under the user profile. This build does not sign the launcher or create a public release.
 
 ## Checks
 
