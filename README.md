@@ -28,7 +28,7 @@ Use this launcher whenever you want the panel after a full quit. To return to st
 | Action | Result |
 | --- | --- |
 | Click the text or **Copy** | Copies the full prediction. Drag to select instead. Nothing is pasted or sent. |
-| Open **History** | See this chat’s predictions with compact local timestamps such as `2026.12.25 10:47`. Select a row to read the full text. Entries from the same minute stay separate. |
+| Open **History** | Today’s entries show `10:47`. Earlier days include the date, and other years include the year. Hover for the full local timestamp or click to read the prediction. |
 | Choose **Visibility** | Always, Smart hide during replies, or Hover only. Hover over the button to reveal it. |
 | Choose **Layout** | Compact, Standard, or Full width. In Full width, hovering over a hidden button previews the prediction. Click to keep it open. |
 | Choose **Language** | Follow Codex, English or 中文. The panel follows the desktop color scheme. Prediction text stays in its original language. |
@@ -81,7 +81,7 @@ Independent project, unaffiliated with OpenAI. Source available under **MIT + NO
 | 操作 | 效果 |
 | --- | --- |
 | 点击正文或「复制」 | 复制完整原文。拖选可选中文字。不会粘贴或发送。 |
-| 打开「历史」 | 回看当前对话的预测。列表按本地时间显示为 `2026.12.25 10:47`，同一分钟内的多条记录仍各占一行，点击查看全文。 |
+| 打开「历史」 | 今天只显示 `10:47`，往日加上月日，跨年再显示年份。悬停查看精确到秒的本地时间，点击查看预测全文。 |
 | 调整「显示时机」 | 一直常驻、回复时智能隐藏、始终默认隐藏。悬停按钮可唤出。 |
 | 调整「展示样式」 | 极简、标准、同宽。同宽时悬停隐藏按钮可预览，点击可固定展开。 |
 | 调整「界面语言」 | 跟随 Codex、English 或中文。配色跟随客户端深浅模式，预测原文不翻译。 |

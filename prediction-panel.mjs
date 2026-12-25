@@ -55,10 +55,15 @@ export function resolveLanguage(choice,tag){
   return /^zh(?:[-_]|$)/i.test(tag?.trim()??'')?'zh':'en';
 }
 // Both languages use the same compact local clock. Keep the stored instant intact.
-function historyTime(received){
+function historyTime(received,now){
   const d=new Date(received);
   const pad=n=>String(n).padStart(2,'0');
-  return `${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const clock=`${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const dated=`${pad(d.getMonth()+1)}.${pad(d.getDate())} ${clock}`;
+  const full=`${d.getFullYear()}.${dated}`;
+  const sameYear=d.getFullYear()===now.getFullYear();
+  const today=sameYear&&d.getMonth()===now.getMonth()&&d.getDate()===now.getDate();
+  return {label:today?clock:sameYear?dated:full,title:`${full}:${pad(d.getSeconds())}`};
 }
 export function preferences(storage) {
   function read(key,choices,fallback) {
@@ -462,7 +467,7 @@ export function mountPanel(options) {
   let older=false, suppressClick=false, readerScroll=null;
   let config=null, confirmClear=false, pendingAction=null, notice='', revision=0;
   let timer, destroyed=false, watching=false, full=false, drag, selection;
-  let previewing=false, leaveTimer;
+  let previewing=false, leaveTimer, midnightTimer;
   const viewport=win.visualViewport;
   let language,t;
   const historyLabels=new Map();
@@ -628,8 +633,20 @@ export function mountPanel(options) {
     }finally{pendingAction=null;render()}
   }
   function clearRecords(){
+    win.clearTimeout(midnightTimer);
     historyLabels.clear();
     records.replaceChildren();
+  }
+  function updateHistoryTimes(entries){
+    const now=new Date();
+    for(const {button,row} of entries){
+      const {label,title}=historyTime(row.received,now);
+      button.textContent=label+' · '+row.text.slice(0,90);
+      button.setAttribute('title',title);
+    }
+    // Keep the open page and focus through local midnight, including DST changes.
+    const midnight=new Date(now).setHours(24,0,0,0);
+    midnightTimer=win.setTimeout(()=>updateHistoryTimes(entries),midnight-now);
   }
   function historyLabel(node,label){
     historyLabels.set(node,label);
@@ -646,10 +663,10 @@ export function mountPanel(options) {
       if(destroyed||id!==revision)return;
       historyLabel(info,()=>rows.length?t.hint:t.noRecords);
       if(cursor)historyLabel(action(records,'newest','',()=>list()),()=>t.newest);
-      for(const row of rows){
-        const label=historyTime(row.received)+' · '+row.text.slice(0,90);
-        action(records,'record',label,()=>{detail=row;show('detail')});
-      }
+      const entries=rows.map(row=>({
+        row,button:action(records,'record','',()=>{detail=row;show('detail')})
+      }));
+      if(entries.length)updateHistoryTimes(entries);
       if(more)historyLabel(action(records,'older','',()=>list(rows.at(-1).id)),()=>t.older);
     }catch{if(!destroyed&&id===revision)historyLabel(info,()=>t.failure)}
   }

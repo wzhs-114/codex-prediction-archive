@@ -198,6 +198,7 @@ async function checkWidePanel(page,act){
 }
 
 async function checkLanguageAndTheme(page,act){
+  await page.clock.install({time:new Date('2026-01-01T16:05:00Z')});
   await page.emulateMedia({colorScheme:'light'});
   await page.evaluate(()=>{
     localStorage.clear();
@@ -213,7 +214,8 @@ async function checkLanguageAndTheme(page,act){
             return {rows:[
               {text:'原文 Draft',received:Date.UTC(2026,0,1,16,4,59,999)},
               {text:'Earlier',received:Date.UTC(2026,0,1,16,4,1)},
-              {text:'Yesterday',received:Date.UTC(2026,0,1,15,59,59)}
+              {text:'Yesterday',received:Date.UTC(2026,0,1,15,59,59)},
+              {text:'Last year',received:Date.UTC(2025,11,31,15,59,59)}
             ],more:true};
           }
           return {enabled:true,days:30};
@@ -244,11 +246,17 @@ async function checkLanguageAndTheme(page,act){
   assert.equal(await bg(),'rgb(236, 238, 240)');
   await act('history').click();
   await act('record').first().waitFor();
-  const labels=['2026.01.02 00:04 · 原文 Draft','2026.01.02 00:04 · Earlier','2026.01.01 23:59 · Yesterday'];
+  const labels=['00:04 · 原文 Draft','00:04 · Earlier','01.01 23:59 · Yesterday','2025.12.31 23:59 · Last year'];
   assert.deepEqual(await act('record').allTextContents(),labels);
+  assert.equal(await act('record').first().getAttribute('title'),'2026.01.02 00:04:59');
+  assert.equal(await act('record').nth(1).getAttribute('title'),'2026.01.02 00:04:01');
   await setLang('zh-Hans-CN');
   assert.equal(await act('older').textContent(),'更早记录');
   assert.deepEqual(await act('record').allTextContents(),labels);
+  const bounds=await sheet.boundingBox();
+  await page.clock.fastForward('24:00:00');
+  assert.deepEqual(await act('record').allTextContents(),['01.02 00:04 · 原文 Draft','01.02 00:04 · Earlier',...labels.slice(2)]);
+  assert.deepEqual(await sheet.boundingBox(),bounds);
   assert.equal(await page.evaluate(()=>window.calls),1);
   await act('record').nth(1).click();
   await act('copy').click();

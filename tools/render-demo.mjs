@@ -55,6 +55,7 @@ async function record(lang,t){
     locale:lang==='zh'?'zh-CN':'en-US',timezoneId:'UTC',colorScheme:'dark',serviceWorkers:'block'});
   page.setDefaultTimeout(4000);
   let time=Date.UTC(2026,11,25,10,4);
+  await page.clock.setFixedTime(new Date(Date.UTC(2026,11,25,10,11)));
   const db=openArchive(':memory:',()=>time);
   const scope={accountId:'demo',userId:'sample',enabled:true,hostId:'local',threadId:'csv',latestTurnId:'current'};
   function save(text,sourceTurnId){
@@ -151,6 +152,7 @@ async function record(lang,t){
   await move(act('history'));
   await act('record').first().waitFor();
   assert.equal(await act('record').count(),3);
+  assert.equal(await act('record').first().textContent(),'10:10 · '+t.suggestion);
   await frame(2.3,'history');
   await move(act('record').last());
   assert.equal(await page.locator('[data-content]').innerText(),t.older[0]);
