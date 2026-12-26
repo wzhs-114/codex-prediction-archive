@@ -1,4 +1,4 @@
-// Rebuild the silent release clips with Node 24, Playwright Core and FFmpeg.
+// Rebuild the silent README demos with Node 24, Playwright Core and FFmpeg.
 // All data belongs to the fixture. No desktop connection or system clipboard.
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
@@ -64,10 +64,17 @@ async function record(lang,t){
   }
   t.older.forEach((s,i)=>save(s,'old-'+i));
   await page.exposeFunction('archive',(action,value)=>db.execute({scope,action,value}));
-  await page.route('**/*',route=>route.request().url()==='https://demo.invalid/'
-    ?route.fulfill({contentType:'text/html; charset=utf-8',body:readFileSync(new URL('./demo.html',import.meta.url))})
-    :route.abort());
+  await page.route('**/*',route=>{
+    switch(route.request().url()){
+      case 'https://demo.invalid/':
+        return route.fulfill({contentType:'text/html; charset=utf-8',body:readFileSync(new URL('./demo.html',import.meta.url))});
+      case 'https://demo.invalid/launcher.svg':
+        return route.fulfill({contentType:'image/svg+xml',body:readFileSync(new URL('../windows/launcher.svg',import.meta.url))});
+      default:return route.abort();
+    }
+  });
   await page.goto('https://demo.invalid/');
+  await page.locator('header img').evaluate(img=>img.decode());
   const source=readFileSync(new URL('../prediction-panel.mjs',import.meta.url),'utf8');
   await page.addScriptTag({type:'module',content:source+'\nwindow.mountPanel=mountPanel;'});
   await page.waitForFunction(()=>window.mountPanel);

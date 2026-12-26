@@ -1,117 +1,147 @@
 # Codex Prediction Archive
 
-**Keep typing while Codex replies. Read the prediction without clearing your draft.**
+[简体中文](#简体中文) · [Windows x64 downloads](https://github.com/wzhs-114/codex-prediction-archive/releases) · [Windows guide](windows/START.md) · [Privacy](#privacy)
 
-[简体中文](#简体中文) · [Windows downloads](https://github.com/wzhs-114/codex-prediction-archive/releases) · [Privacy](#privacy) · [Build from source](windows/BUILD.md)
+**Keep typing while Codex replies.** When you type early, the suggestion in the editor can disappear. This companion shows the [prediction Codex already generated](https://help.openai.com/en/articles/20001601-composer-predictions) above your draft. Read it, copy it, or keep writing. You decide what to send.
 
-Ever started typing a follow-up before Codex finished? The suggestion can disappear from the editor, or never show up there at all. This unofficial companion puts the prediction Codex already generated in a separate panel above your draft. Open it, copy the exact text, or keep writing. You decide what to send.
+**v0.4.0** · [Startup and updates](#windows-startup) now include an optional tray, separate sign-in controls, reversible shortcuts and manual upgrades.
 
-![A draft stays visible as the user opens, copies and revisits a prediction](docs/demo-en.gif)
+![Type during a reply, read and copy a prediction, then reopen an earlier one from History](docs/demo-en.gif)
 
-*The real panel running in an offline sample conversation. The draft, predictions and clipboard are simulated. The demo uses Smart hide and Full width.*
+*Offline demo of the real panel with sample text and a simulated clipboard.*
 
-## Start on Windows
+## Try it on Windows
 
-**v0.4.0 · Windows x64 · Microsoft Store package `26.1218.6710.0` only.** The supported desktop build is `26.1218.51550` (48034). This tool depends on private desktop interfaces. An app update may require a new compatible build.
+**Windows x64 · Microsoft Store package `26.1218.6710.0` only.** A Codex update may require a compatible build. The ZIP includes the runtime.
 
 > [!IMPORTANT]
-> Use a trusted computer. The launcher opens a random debugging port on `127.0.0.1`. Other programs on the same computer could use it to control the window. Fully quit Codex to close the port, even if the panel failed to load. Local history starts **on for 30 days** for a new user and stores prediction text **unencrypted**.
+> Use a trusted computer. The unsigned launcher opens a local debugging port that other programs on this computer could use to control Codex. Fully quit Codex to close it, even if the panel fails to load. New users start with **30 days of unencrypted local history**.
 
-1. Get the Windows x64 ZIP from [Releases](https://github.com/wzhs-114/codex-prediction-archive/releases). Check the version on the release page. Versions before v0.4.0 are portable only. Extract the whole ZIP, keeping the included `app` folder beside the EXEs.
-2. Save your work and fully quit Codex, including the tray icon. Double-click **`Codex Predictions.exe`**. It starts the official desktop using your normal profile. It leaves existing windows alone.
-3. Open a local chat with [composer predictions](https://help.openai.com/en/articles/20001601-composer-predictions) enabled. Type your next thought while Codex is replying. When **Ready** appears, click **Prediction**. Your draft stays in the editor.
+1. Download the **Windows x64 ZIP** from [Releases](https://github.com/wzhs-114/codex-prediction-archive/releases). Extract the whole folder, including `app`. GitHub’s source archives omit the launcher.
+2. Save your work and fully quit Codex, including its tray icon. Double-click **`Codex Predictions.exe`**. Existing windows stay untouched.
+3. In a local chat with predictions enabled, start typing during a reply. When **Ready** appears, open **Prediction** above the editor. Click the text or **Copy** to copy it without pasting or sending.
 
-Use this launcher whenever you want the panel after a full quit. The optional **Codex Predictions Tray.exe** provides a right-click menu without opening Codex. To return to stock, quit completely and open Codex from the Start menu. The portable launchers leave shortcuts and the official installation alone. The three EXEs are unsigned.
+After a full quit, use this launcher for the panel or the official Start menu entry for the regular app.
 
-### Optional Windows shortcuts and upgrades
+## Windows startup
 
-- **Codex Predictions Setup.exe** can add a separate desktop shortcut or back up and redirect an eligible Codex desktop shortcut you select. Uncheck it and apply to restore the original. Pinned apps and custom launchers stay as they are.
-- Managed shortcuts point to a fixed per-user installation. For an upgrade, exit the prediction tray and fully quit Codex, extract the new full ZIP into a fresh folder and run its Setup. Review your existing choices and click **Upgrade**. Portable users can launch directly from the new folder. Both modes keep the same local history.
-- After a fixed install, the prediction panel's **Settings** page has separate switches for the tray and for starting Codex with predictions at Windows sign-in. The tray also exposes both switches from its right-click menu. Both apply at the next Windows sign-in. A detected competing Codex entry takes priority. If Codex is already running without the panel, save your work, fully quit, then launch it from the prediction tray. Setup remains the recovery path when the panel or tray is unavailable. Only **Check for updates** contacts the GitHub API. Opening the release page is a separate click. Nothing is downloaded or installed automatically. See [START](windows/START.md) for conflicts, status messages, troubleshooting and removal.
+The v0.4.0 ZIP includes all three tools. Earlier versions are portable only.
 
-## What you can do
-
-| Action | Result |
+| I want to… | Open |
 | --- | --- |
-| Click the text or **Copy** | Copies the full prediction. Drag to select instead. Nothing is pasted or sent. |
-| Open **History** | Today’s entries show `10:47`. Earlier days include the date, and other years include the year. Hover for the full local timestamp or click to read the prediction. |
-| Choose **Visibility** | Always, Smart hide during replies, or Hover only. Hover over the button to reveal it. |
-| Choose **Layout** | Compact, Standard, or Full width. In Full width, hovering over a hidden button previews the prediction. Click to keep it open. |
-| Choose **Language** | Follow Codex, English or 中文. The panel follows the desktop color scheme. Prediction text stays in its original language. |
+| Try the panel without changing shortcuts | **`Codex Predictions.exe`** |
+| Start Codex from the tray and check the companion’s status | **`Codex Predictions Tray.exe`** |
+| Create a shortcut, manage sign-in or upgrade in place | **`Codex Predictions Setup.exe`** |
 
-A prediction can arrive late or never arrive. The companion makes no extra model requests and does not recover every suggestion from every background chat. **Previous** refers to an earlier turn while a reply is in progress. A suggestion is not evidence that the user sent or approved it.
+Setup can add a new desktop shortcut or back up and redirect one you select. Uncheck it and apply to restore the original. Pinned items and custom launchers stay unchanged.
+
+<details>
+<summary><strong>Example</strong> · Start the tray at sign-in and open Codex later</summary>
+
+After installing with Setup, right-click the tray icon. Enable **Run tray at sign-in** and leave **Start Codex with predictions at sign-in** off. Both switches also appear in the panel’s settings and take effect at your next Windows sign-in.
+
+![Example tray menu with only Run tray at sign-in selected](docs/signin-en.png)
+
+If the tool detects another Codex launcher at sign-in, it skips its own Codex launch. The tray can still run. Exiting the tray leaves your current session open.
+
+</details>
+
+In Setup, **Check for updates** queries GitHub only when you click it. Results include Windows previews. Downloads and installation are manual.
+
+To upgrade, exit the tray, close Setup and fully quit Codex. Extract the new ZIP to an empty folder and run **the new Setup**. Choose **Upgrade** to keep your shortcuts, settings and history. Portable users can launch from the new folder. [Recovery and removal](windows/START.md#sign-in-tray-and-updates)
+
+## Predictions and history
+
+- **History** lists saved predictions for this chat. Click a row for the full text or hover over the time for the date and seconds.
+- **Settings** lets you choose Always, Smart hide or Hover only, switch between Compact, Standard and Full width, and change the language. Colors follow Codex.
+- Predictions may arrive late or never appear. The companion makes no extra model requests. It can skip background chats or predictions whose ownership it cannot verify. A saved prediction says nothing about what you actually sent or approved.
 
 ## Privacy
 
-The launcher uses `%LOCALAPPDATA%\CodexPredictionArchive\prediction-archive.sqlite`. It keeps the first saved prediction per turn, its timestamp, settings and hashed account, user, host, thread and turn identifiers. Keep the database and its sidecar files private. The companion does not save your draft, credentials or chat transcript.
+Hiding the panel keeps your recording preference unchanged. Under **Settings → Local history**, choose **1, 7, 30 or 90 days** or turn recording off. Turning it off keeps existing entries. To delete this chat’s history, turn recording off first, then confirm **Clear this chat**.
 
-- **Hide** controls visibility. Predictions can still be recorded while the panel is hidden.
-- **Settings → Local history** controls future recording for the current identity. Choose **1, 7, 30 or 90 days**. Expired entries are removed on database access and periodically while running.
-- **Turning recording off keeps existing entries.** To remove this chat’s saved entries, turn recording off, choose **Clear this chat** and confirm. The desktop’s own cache is separate. This order avoids saving a cached prediction again.
+<details>
+<summary>What is stored on my computer?</summary>
 
-## Compatibility and development
+The launcher stores the first saved prediction per turn, its timestamp, settings and hashed account, user, host, chat and turn identifiers in `%LOCALAPPDATA%\CodexPredictionArchive\prediction-archive.sqlite`. Keep this database and its sidecar files private. The companion does not save drafts, credentials or chat transcripts. Codex maintains its own cache.
 
-One signed-in Windows desktop was tested with a draft written during a reply, a later prediction and one corresponding history entry. The automated tests use synthetic data. Another build, input method or window arrangement can behave differently. Predictions with unverifiable ownership may be skipped. If a page reloads or the connection drops, fully quit and relaunch. Report issues with the app build, launch mode and made-up steps. Omit private text and local data files.
+</details>
 
-[Offline tests and manual modes](docs/development.md) · [Build the Windows folder](windows/BUILD.md) · [License](LICENSE)
+[Tests and manual modes](docs/development.md) · [Build for Windows](windows/BUILD.md) · [Report an issue using sample text](https://github.com/wzhs-114/codex-prediction-archive/issues)
 
-Independent project, unaffiliated with OpenAI. Source available under **MIT + NO CLAUDE (MITNC-1.0)**. See section 2 for restrictions. The bundled Node.js runtime has its own notices in `app/NODE-LICENSE.txt`.
+Independent project, unaffiliated with OpenAI. [MIT + NO CLAUDE (MITNC-1.0)](LICENSE) applies to the source. Bundled Node.js notices are in `app/NODE-LICENSE.txt`.
 
 ---
 
 ## 简体中文
 
-**趁 Codex 还在回答，先把下一句话写下来。想看自动预测，也不用删草稿。**
+[English](#codex-prediction-archive) · [下载 Windows x64 版](https://github.com/wzhs-114/codex-prediction-archive/releases) · [启动与故障排查](windows/START.md#简体中文) · [本地记录与隐私](#本地记录与隐私)
 
-有时你已经打了半句话，输入框里的灰字却消失了。有时你提前开始打字，灰字甚至没出现过。只要客户端已经收到可读取的自动预测，这个小工具就能把它单独显示在输入框上方。读完可以复制，也可以继续按自己的想法写。发什么，由你决定。
+**趁 Codex 还在回答，先把下一句话写下来。** 提前打字时，输入框里的灰字可能会消失。只要 Codex 已经生成了可读取的[自动预测](https://help.openai.com/en/articles/20001601-composer-predictions)，你就能在草稿上方展开它。想看就看，想复制就复制，不用先删掉自己写的半句话。
 
-![输入草稿后展开自动预测，复制原文，再从历史中找回之前的预测](docs/demo-zh.gif)
+**v0.4.0 更新** · [新增独立托盘和可还原的桌面快捷方式](#选择启动方式)。托盘和 Codex 可分别设置登录自启，支持手动检查更新和原位升级。
 
-*真实面板的离线演示。对话、预测、草稿和剪贴板均为模拟数据，演示选择了「智能隐藏」和「同宽」。*
+![提前写草稿，展开并复制自动预测，再从历史中找回上一条记录](docs/demo-zh.gif)
 
-### 在 Windows 上使用
+*真实面板的离线演示，使用模拟文本和剪贴板。*
 
-**v0.4.0 仅适配 Windows x64 微软商店包 `26.1218.6710.0`**，对应客户端 `26.1218.51550`、构建号 `48034`。工具依赖客户端内部接口，官方更新后可能需要等待适配。
+### 第一次使用
+
+**仅支持 Windows x64 微软商店包 `26.1218.6710.0`。** Codex 更新后可能需要重新适配。运行环境已随包提供。
 
 > [!IMPORTANT]
-> 请在可信电脑上使用。启动器会在 `127.0.0.1` 开启随机调试端口，其他本机程序也可能借此控制窗口。即使面板没有加载成功，也要完全退出 Codex 才能关闭端口。新身份默认开启本地记录，**预测原文以明文保存 30 天**。
+> 请在可信电脑上使用。启动器尚未签名，会开启本机调试端口，其他本机程序可能借此控制 Codex。即使面板没加载成功，也要完全退出 Codex 才能关闭端口。新用户默认开启本地记录，**预测原文以明文保存 30 天**。
 
-1. 从[发布页](https://github.com/wzhs-114/codex-prediction-archive/releases)下载 Windows x64 完整 ZIP，核对版本。v0.4.0 之前的版本只有便携入口。完整解压，保留 EXE 旁边的 `app` 目录，运行时已包含在内。
-2. 保存工作，完全退出 Codex，包括托盘里的实例。双击 **`Codex Predictions.exe`**。它会沿用原有配置打开官方客户端，遇到已经运行的窗口会停下。
-3. 在已启用[自动预测](https://help.openai.com/en/articles/20001601-composer-predictions)的本地对话中，趁回复还在进行，先写下一句话。出现「就绪」后，点击「本轮预测」即可查看，草稿留在原处。
+1. 从[发布页](https://github.com/wzhs-114/codex-prediction-archive/releases)下载 **Windows x64 完整 ZIP**，连同 `app` 文件夹一起解压。GitHub 自动生成的源码包不含启动器。
+2. 保存工作，完全退出 Codex，包括托盘里的实例。双击 **`Codex Predictions.exe`**。如果已有窗口在运行，启动器会保留原窗口并停止启动。
+3. 在启用了自动预测的本地对话里，趁回复还在进行就开始打字。出现「就绪」后，点输入框上方的「本轮预测」。点击正文或「复制」只会写入剪贴板，草稿不会被替换或发送。
 
-完全退出后，想使用面板就从这个 EXE 启动。可选的 **Codex Predictions Tray.exe** 在通知区域提供右键菜单。启动托盘本身不会打开 Codex。想恢复原版可从开始菜单打开官方应用。便携启动保留原有快捷方式和客户端文件。三个 EXE 均未签名。
+完全退出后，想用预测面板就从这个入口启动，想用原版就从开始菜单打开官方应用。
 
-### 可选的快捷方式与升级
+### 选择启动方式
 
-- **Codex Predictions Setup.exe** 可以创建独立桌面快捷方式，也可以备份并接管你选中的官方桌面快捷方式。取消勾选并应用即可恢复原件。任务栏固定项和自定义启动器保持原样。
-- 托管的快捷方式指向当前 Windows 用户的固定安装目录。升级时退出预测托盘并完全退出 Codex，把新版完整 ZIP 解压到新目录，打开里面的 Setup，核对沿用的选项后点「升级」。便携用户直接从新目录启动即可。两种方式沿用同一份本地历史。
-- 完成固定安装后，预测面板「设置」里分别提供「登录后启动预测托盘」和「登录后启动 Codex」两个开关。托盘右键菜单也能切换这两项。两个开关在下次登录 Windows 时生效。检测到其他 Codex 自启入口时，本工具会让它优先启动。已经打开的 Codex 若没有预测面板，请保存工作并完全退出，再从预测托盘启动。面板或托盘不可用时，Setup 仍是恢复入口。点击「检查更新」才会查询 GitHub，另点「打开发布页」才会跳转，不自动下载或安装。[启动说明](windows/START.md)提供冲突提示、状态说明、异常处理和卸载方法。
+v0.4.0 的 ZIP 包含以下三个程序。早期版本只有便携入口。
 
-### 面板怎么用
-
-| 操作 | 效果 |
+| 你想做什么 | 打开哪个文件 |
 | --- | --- |
-| 点击正文或「复制」 | 复制完整原文。拖选可选中文字。不会粘贴或发送。 |
-| 打开「历史」 | 今天只显示 `10:47`，往日加上月日，跨年再显示年份。悬停查看精确到秒的本地时间，点击查看预测全文。 |
-| 调整「显示时机」 | 一直常驻、回复时智能隐藏、始终默认隐藏。悬停按钮可唤出。 |
-| 调整「展示样式」 | 极简、标准、同宽。同宽时悬停隐藏按钮可预览，点击可固定展开。 |
-| 调整「界面语言」 | 跟随 Codex、English 或中文。配色跟随客户端深浅模式，预测原文不翻译。 |
+| 直接试用，保留现有快捷方式 | **`Codex Predictions.exe`** |
+| 从托盘启动 Codex，查看预测程序运行状态 | **`Codex Predictions Tray.exe`** |
+| 创建快捷方式、管理登录自启或原位升级 | **`Codex Predictions Setup.exe`** |
 
-自动预测可能晚到，也可能没有。「上轮」表示回复期间可查看的上一轮预测。工具不会额外请求模型，也不保证收齐所有后台对话的预测。预测内容不能证明你发送或同意过其中的意思。
+可以创建独立桌面入口，也可以选中受支持的原有桌面快捷方式，先备份再接管。取消勾选并应用即可还原。任务栏固定项和自定义启动器保持原样。
 
-### 本地历史与隐私
+<details>
+<summary><strong>示例</strong> · 登录时只开预测托盘，用到时再打开 Codex</summary>
 
-启动器使用 `%LOCALAPPDATA%\CodexPredictionArchive\prediction-archive.sqlite`。数据库保存每轮首次收录的预测、时间、设置，以及经过哈希处理的账号、用户、宿主、对话和回合标识。请勿分享数据库及其附属文件。工具不保存草稿、凭据或完整聊天记录。
+用 Setup 完成固定安装后，右键托盘图标，勾选「登录时启动预测托盘」，保留「登录时启动带预测的 Codex」为关闭状态。预测面板的齿轮设置里也能调整这两个开关，下次登录 Windows 时生效。
 
-- **隐藏**只改变面板的显示时机。隐藏时仍可记录。
-- **齿轮 → 本地历史**控制当前身份之后是否记录，保留期可选 **1、7、30、90 天**。打开、访问数据库及程序定期检查时会清理过期内容。
-- **关闭记录会保留已有内容**。如果想删除当前对话的记录，先关闭记录，再点「清空本线程」并确认。这样可以避免客户端缓存里的预测再次被收录。
+![托盘菜单示例，只勾选了登录时启动预测托盘](docs/signin-zh.png)
 
-### 兼容性与开发
+登录时若检测到其他 Codex 自启入口，本工具会跳过启动 Codex，托盘仍可独立运行。单独退出预测托盘，当前 Codex 和预测面板会继续运行。
 
-已在一台登录后的 Windows 电脑上验证提前打字、预测随后到达、面板与草稿同时显示，以及对应回合写入一条记录。自动化测试使用模拟数据，不同版本、输入法及多窗口行为仍可能有差异。无法核对账号与用户归属的预测可能被跳过。页面刷新或断开后，请完全退出并重新启动。反馈问题时提供版本、启动方式和虚构复现步骤即可，请勿上传私人内容。
+</details>
 
-[离线测试与手动连接](docs/development.md) · [构建 Windows 目录](windows/BUILD.md) · [许可](LICENSE)
+在 Setup 中点击「**检查更新**」才会查询 GitHub，结果包含 Windows 预发布版。下载和安装均需手动操作。
 
-本项目由社区独立开发，与 OpenAI 无隶属关系。源码按 **MIT + NO CLAUDE（MITNC-1.0）** 提供，限制见许可第 2 条。内置 Node.js 运行时的许可及声明见 `app/NODE-LICENSE.txt`。
+升级时先退出预测托盘、关闭旧设置窗口并完全退出 Codex。把新版完整 ZIP 解压到空目录，运行**新包里的 Setup**，点「升级」即可保留快捷方式、配置和历史。便携用户从新目录直接启动即可。[恢复与卸载](windows/START.md#登录自启托盘与升级)
+
+### 查看和回看预测
+
+- **历史**显示当前对话保存过的预测。点开一条可读全文，悬停可查看精确到秒的本地时间。
+- **齿轮设置**里可以切换常驻、智能隐藏和悬停显示，选择极简、标准或同宽布局，也能切换中英文。配色跟随客户端。
+- 自动预测可能晚到，也可能没有。工具不额外请求模型，不保证收齐后台对话的预测。无法确认归属时会跳过。记录中的预测不能证明你发送或认可过其中的内容。
+
+### 本地记录与隐私
+
+隐藏面板不会关闭记录。在「齿轮 → 本地历史」里可以选择保留 **1、7、30 或 90 天**，也可以关闭记录。关闭后已有记录仍会保留。想删除当前对话的记录，先关闭记录，再点「清空本线程」并确认。
+
+<details>
+<summary>电脑上会保存哪些内容？</summary>
+
+启动器使用 `%LOCALAPPDATA%\CodexPredictionArchive\prediction-archive.sqlite`。数据库保存每轮首次收录的预测、时间、设置，以及经过哈希处理的账号、用户、宿主、对话和回合标识。请勿分享数据库及其附属文件。工具不保存草稿、凭据或完整聊天记录。Codex 自身的缓存单独管理。
+
+</details>
+
+[测试与手动连接](docs/development.md#简体中文) · [构建 Windows 版](windows/BUILD.md) · [使用模拟文本反馈问题](https://github.com/wzhs-114/codex-prediction-archive/issues)
+
+本项目独立开发，与 OpenAI 无隶属关系。源码采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE)，内置 Node.js 的许可及声明见 `app/NODE-LICENSE.txt`。
