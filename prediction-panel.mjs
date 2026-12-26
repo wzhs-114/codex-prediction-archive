@@ -97,7 +97,7 @@ export function concealed(timing,running,open) {
 }
 
 // Both rectangles use layout viewport coordinates, including when zoomed.
-export function getPlacement(anchor, { width, height, left = 0, top = 0 }, layout='standard', full=false, page='current', language='zh') {
+export function getPlacement(anchor, { width, height, left = 0, top = 0 }, layout='standard', full=false, page='current', language='zh', obstacles=[]) {
   const inset = Math.min(10, width / 10);
   const right = left + width - inset;
   const available = width - 2 * inset;
@@ -109,7 +109,13 @@ export function getPlacement(anchor, { width, height, left = 0, top = 0 }, layou
   const px = clamp(wide?anchor.left:x + w - pw, left + inset, right - pw);
 
   const bottom = top + height;
-  const above = clamp(anchor.top - top, 0, height);
+  // Keep the button in its familiar spot unless a *painted* native item
+  // shares that space. Work upwards so stacked notices are handled in one pass.
+  let edge=anchor.top;
+  for(const r of obstacles.filter(r=>r.right>x&&r.left<x+w).sort((a,b)=>b.bottom-a.bottom)){
+    if(r.top<edge-gap&&r.bottom>edge-gap-controlHeight)edge=r.top;
+  }
+  const above = clamp(edge - top, 0, height);
   const below = clamp(bottom - anchor.bottom, 0, height);
   // Mirror only if there isn't room above for the header and a line of text.
   const down = above < controlHeight + 2 * gap + 10 + 82 && below > above;
@@ -371,6 +377,68 @@ const paths = {
   lines: 'M2 5h12M2 10h16M2 15h7m3 0h1',
 };
 
+// Only inspect branches beside the composer. Transparent grid/flex parents
+// may span the entire footer while the visible status pill is small and offset.
+// Never observe conversation tokens, editor contents or our own shadow tree.
+function statusGeometry(stack,composer,place){
+  if(!composer||stack===composer||!stack.contains?.(composer))return null;
+  const doc=stack.ownerDocument,win=doc.defaultView;
+  const resize=win.ResizeObserver&&new win.ResizeObserver(place);
+  const changes=win.MutationObserver&&new win.MutationObserver(records=>{
+    // Replacing a timer's text should not re-register every size observer.
+    if(records.some(r=>r.type==='childList'&&
+      [...r.addedNodes,...r.removedNodes].some(node=>node.nodeType===1)))bind();
+    place();
+  });
+  const roots=[];
+  function bind(){
+    changes?.disconnect();
+    resize?.disconnect();
+    roots.length=0;
+    if(!stack.contains(composer))return;
+    for(let branch=composer;branch!==stack;branch=branch.parentElement){
+      const parent=branch.parentElement;
+      changes?.observe(parent,{childList:true});
+      for(const sibling of parent.children){
+        if(sibling===branch)continue;
+        roots.push(sibling);
+        changes?.observe(sibling,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class','style']});
+        resize?.observe(sibling);
+        // A timer can grow without the width of its grid changing.
+        if(resize)for(const item of sibling.querySelectorAll('*'))resize.observe(item);
+      }
+    }
+  }
+  function rectangles(){
+    const output=[];
+    function visit(el){
+      const css=win.getComputedStyle(el);
+      if(css.display==='none'||css.visibility==='hidden'||css.opacity==='0')return;
+      const r=el.getBoundingClientRect();
+      if(r.width&&r.height&&(
+        el.matches('button,a[href],input,select,textarea,canvas,svg,img,[role="button"],[role="timer"]')||
+        css.backgroundImage!=='none'||!['transparent','rgba(0, 0, 0, 0)'].includes(css.backgroundColor)||
+        css.borderTopWidth!=='0px'||css.borderBottomWidth!=='0px')){
+        output.push(r);
+        return;
+      }
+      for(const n of el.childNodes){
+        if(n.nodeType===1)visit(n);
+        else if(n.nodeType===3){
+          // Text-only notices need only the occupied rectangle, never the text.
+          const range=doc.createRange();
+          range.selectNodeContents(n);
+          for(const b of range.getClientRects())if(b.width&&b.height)output.push(b);
+        }
+      }
+    }
+    for(const row of roots)visit(row);
+    return output;
+  }
+  bind();
+  return {rectangles,close(){resize?.disconnect();changes?.disconnect();roots.length=0;}};
+}
+
 export function mountPanel(options) {
   const {anchor,widthAnchor}=options;
   const doc = anchor.ownerDocument;
@@ -520,17 +588,18 @@ export function mountPanel(options) {
     options.watch?.(active);
   }
 
+  const status=statusGeometry(anchor,widthAnchor,position);
   function position(){
     if(destroyed)return;
     const stack=anchor.getBoundingClientRect();
-    // Keep the native status banner clear while matching the composer horizontally.
-    const editor=prefs.layout==='wide'&&widthAnchor?.getBoundingClientRect();
-    const bounds=editor?.width?{top:stack.top,bottom:stack.bottom,left:editor.left,
-      right:editor.right,width:editor.width}:stack;
+    const editor=widthAnchor?.getBoundingClientRect();
+    const bounds=status&&editor?.width&&editor.height?editor:
+      prefs.layout==='wide'&&editor?.width?{top:stack.top,bottom:stack.bottom,left:editor.left,
+        right:editor.right,width:editor.width}:stack;
     const {toggle:button,panel,down,visible}=getPlacement(bounds,{
       width:viewport?.width??win.innerWidth,height:viewport?.height??win.innerHeight,
       left:viewport?.offsetLeft,top:viewport?.offsetTop
-    },prefs.layout,full,page,language);
+    },prefs.layout,full,page,language,status?.rectangles());
     const set=(key,value)=>host.style.setProperty(key,value,'important');
     set('display',visible?'block':'none');
     set('left',button.x+'px');
@@ -899,6 +968,7 @@ export function mountPanel(options) {
       if(watching)options.watch?.(false);
       win.clearTimeout(timer);
       observer?.disconnect();
+      status?.close();
       localeObserver?.disconnect();
       win.removeEventListener('resize',position);
       win.removeEventListener('scroll',position,true);

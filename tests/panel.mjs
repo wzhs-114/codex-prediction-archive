@@ -1,5 +1,6 @@
 // Standalone offline Chromium test. No desktop resources, CDP endpoint or theme required.
 import {chromium} from 'playwright-core';
+import {checkStatusRows} from './status-row.mjs';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,
@@ -121,6 +122,7 @@ try{
   assert.equal(await toggle.count(),0);
   await checkWidePanel(page,act);
   await checkLanguageAndTheme(page,act);
+  await checkStatusRows(page,act);
   console.log('Standalone panel UI passed');
 }finally{await browser.close()}
 

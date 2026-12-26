@@ -29,6 +29,28 @@ test('the control and panel align to the upper right with a gap above the editor
   assert.ok(panel.width > toggle.width);
 });
 
+test('a left or centered status cannot move even a concealed 76px button',()=>{
+  const place=rects=>getPlacement(composer,desktop,'minimal',false,'current','zh',rects);
+  const normal=place([]);
+  assert.equal(normal.toggle.y+normal.toggle.height,composer.top-8);
+  const touch={top:578,bottom:612,left:620,right:normal.toggle.x};
+  assert.deepEqual(place([touch]),normal);
+  assert.deepEqual(place([{...touch,left:849,right:912,top:460,bottom:494}]),normal);
+  assert.equal(place([{...touch,right:normal.toggle.x+1}]).toggle.y,536);
+});
+
+test('stacked notices are cleared from the bottom up in either DOM order',()=>{
+  const upper={top:534,bottom:572,left:835,right:911};
+  const lower={top:578,bottom:612,left:831,right:915};
+  for(const obstacles of [[upper,lower],[lower,upper]]){
+    const {toggle,panel}=getPlacement({...composer,left:330,width:590},desktop,'wide',false,'current','en',obstacles);
+    assert.equal(toggle.y+toggle.height,upper.top-8);
+    assert.equal(toggle.x+toggle.width,composer.right);
+    assert.equal(panel.width,590);
+    assert.equal(panel.y+panel.height,toggle.y-8);
+  }
+});
+
 test('a composer growing upwards moves the control and shrinks only the panel', () => {
   const initial = getPlacement(composer, desktop);
   const resized = getPlacement({ ...composer, top: 180 }, desktop);

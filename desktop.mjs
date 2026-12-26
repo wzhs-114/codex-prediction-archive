@@ -130,7 +130,8 @@ export function binding(req,editor) {
     hasHostCache:typeof api?.readCachedUserMessagePrediction==='function'};
 }
 
-// Anchor to the full footer stack, including any native status banner.
+// Observe the footer stack when available. The inner composer is the fixed
+// reference for all layouts, even when a status row occupies the same stack.
 function composerAnchor(editor){
   const input=editor.closest('[data-composer-input]');
   const body=editor.closest('[class*="ComposerLayoutRoot-"]');
