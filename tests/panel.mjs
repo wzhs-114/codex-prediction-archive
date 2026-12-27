@@ -20,8 +20,9 @@ try{
   await page.waitForFunction(()=>window.mountPanel);
   const text='  <img src=x>\r\n'+('第一行\n第二行\n'.repeat(15))+'  ';
   await page.evaluate(text=>{
-    window.copies=[];
-    const opts={anchor:document.querySelector('#editor'),copy:async s=>{
+    window.copies=[];window.inserts=[];
+    const opts={anchor:document.querySelector('#editor'),
+      insert:(value,kind)=>{inserts.push([value,kind]);return 'success'},copy:async s=>{
       if(window.failCopy)throw Error();
       copies.push(s);
     }};
@@ -41,6 +42,25 @@ try{
   await page.keyboard.insertText('我的草稿');
   await page.keyboard.press('Shift+ArrowLeft');
   const initial=await snapshot();
+  await toggle.click();
+  const insert=act('insert');
+  const button=await insert.boundingBox(),copyBox=await act('copy').boundingBox();
+  const frame=await page.locator('.sheet').boundingBox();
+  assert.equal(frame.x+frame.width-button.x-button.width,9);
+  assert.equal(button.width,88);
+  assert.ok(copyBox.x+copyBox.width<button.x);
+  await insert.evaluate(b=>b.click()); // synthetic activation must never edit
+  await insert.hover();await page.mouse.down();
+  await page.evaluate(()=>panel.update({text:'different'}));
+  await page.mouse.up();
+  assert.deepEqual(await page.evaluate(()=>inserts),[]);
+  await page.evaluate(s=>panel.update({text:s}),text);
+  await insert.dblclick();
+  assert.deepEqual(await page.evaluate(()=>inserts),[[text,'current']]);
+  assert.deepEqual(await insert.boundingBox(),button);
+  assert.equal(await insert.innerText(),'已输入');
+  assert.deepEqual(await page.evaluate(()=>copies),[]);
+  await toggle.click();
   for(const timing of ['always','smart','hidden'])for(const layout of ['minimal','standard','wide']){
     await toggle.click();await act('settings').click();
     await act('timing-'+timing).click();await act('layout-'+layout).click();
@@ -212,6 +232,7 @@ async function checkLanguageAndTheme(page,act){
     window.tray=false;
     window.create=()=>{
       window.panel=mountPanel({anchor,copy:async s=>window.lastCopy=s,
+        insert:(value,kind)=>{inserts.push([value,kind]);return 'success'},
         archive:async action=>{
           if(action==='list'){
             window.calls++;
@@ -277,6 +298,8 @@ async function checkLanguageAndTheme(page,act){
   await act('record').nth(1).click();
   await act('copy').click();
   assert.equal(await page.evaluate(()=>lastCopy),'Earlier');
+  await act('insert').click();
+  assert.deepEqual(await page.evaluate(()=>inserts.at(-1)),['Earlier','history']);
   await act('back').click();
   await act('record').first().click();
   await act('settings').click();
@@ -320,6 +343,11 @@ async function checkLanguageAndTheme(page,act){
   await act('copy').click();
   assert.equal(await page.evaluate(()=>lastCopy),'原文 Draft');
   assert.equal(await act('copy').innerText(),'Copied');
+  assert.equal(await act('insert').innerText(),'Insert');
+  await act('insert').focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await act('insert').innerText(),'Inserted');
+  assert.deepEqual(await page.evaluate(()=>inserts.at(-1)),['原文 Draft','history']);
   await page.evaluate(()=>{panel.destroy();window.create()});
   assert.equal(await lang(),'en');
   await toggle.click();await act('settings').click();

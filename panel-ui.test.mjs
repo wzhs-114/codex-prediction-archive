@@ -880,7 +880,10 @@ test('clearing history rejects delayed previous and stale copy authorization',as
     resolve({text:'late'});await tick();
     r.click('back');
     assert.equal(r.get('body').textContent,'');
-    for(const kind of ['current','history','pinned'])await assert.rejects(ui.copy('late',kind));
+    for(const kind of ['current','history','pinned']){
+      await assert.rejects(ui.copy('late',kind));
+      assert.throws(()=>ui.insert('late',kind),/Inactive/);
+    }
     assert.deepEqual(r.copies,[]);
   }finally{control.close();r.db.close();r.channel.close()}
 });

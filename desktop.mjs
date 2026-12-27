@@ -143,6 +143,38 @@ function composerAnchor(editor){
   return body??input;
 }
 
+// Resolve the existing controller only on an explicit insert. A React ancestor
+// can belong to another composer, so require the exact live ProseMirror DOM.
+function insertAtCaret(editor,text){
+  const doc=editor.ownerDocument;
+  if(!doc.hasFocus()||!enabledEditor(editor)||
+     [...doc.querySelectorAll(selector)].filter(enabledEditor).length!==1)return 'error';
+  for(let el=editor;el;el=el.parentElement){
+    const key=Object.keys(el).find(k=>k.startsWith('__reactFiber$'));
+    for(let f=el[key];f;f=f.return){
+      const controller=f.memoizedProps?.composerController;
+      const view=controller?.view;
+      if(view?.dom!==editor)continue;
+      if(!controller.isInputActive||controller.pendingSubmit||view.isDestroyed||!view.editable)return 'error';
+      if(view.composing)return 'composing';
+      // Never overwrite a selected range, mention or attachment.
+      if(!view.state.selection.$cursor)return 'caret';
+      const tr=controller.createTextInsertionTransaction(view.state,text.replace(/\r\n?/g,'\n'));
+      if(!tr.docChanged)return 'error';
+      // Build 48034 uses ProseMirror history. Isolate this edit from typing
+      // both immediately before and immediately after the button click.
+      view.dispatch(tr.setMeta('closeHistory$',true).scrollIntoView());
+      if(!view.isDestroyed){
+        view.dispatch(view.state.tr.setMeta('closeHistory$',true));
+        view.focus();
+      }
+      return 'success';
+    }
+    if(el.hasAttribute('data-composer-input'))break;
+  }
+  return 'error';
+}
+
 export function attach(editor,source,{
   mount=mountPanel,copy=text=>navigator.clipboard.writeText(text),request,trust={}
 }={}){
@@ -220,6 +252,12 @@ export function attach(editor,source,{
     const prior=next.running&&sameThread(next,last?.scope)&&last.value.sourceTurnId===next.previousTurnId
       ? last.value : null;
     previous=prior??restored;
+    function authorizeText(text,kind){
+      if(!valid()||!text)throw Error('Inactive');
+      const allowed=kind==='history'?records.some(row=>row.text===text):kind==='pinned'
+        ?panel?.pinned?.()?.text===text:(previous??session.get())?.text===text;
+      if(!allowed)throw Error('Inactive');
+    }
     const options={anchor:composerAnchor(editor),widthAnchor:editor.closest('[class*="ComposerLayoutRoot-"]'),
       turnId:next.latestTurnId,running:!!next.running,previous,
       archive:request && (async(action,value)=>{
@@ -250,11 +288,12 @@ export function attach(editor,source,{
         return data;
       }),
       copy:async (text,kind)=>{
-        if(!valid()||!text)throw Error('Inactive');
-        const allowed=kind==='history'?records.some(row=>row.text===text):kind==='pinned'
-          ?panel?.pinned?.()?.text===text:(previous??session.get())?.text===text;
-        if(!allowed)throw Error('Inactive');
+        authorizeText(text,kind);
         await copy(text);
+      },
+      insert:(text,kind)=>{
+        authorizeText(text,kind);
+        return insertAtCaret(editor,text);
       },
       watch:active=>{
         if(!live||stamp!==id||next.running||next.waiting)return;

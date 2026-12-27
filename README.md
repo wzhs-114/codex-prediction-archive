@@ -21,6 +21,8 @@
 2. Save your work and fully quit Codex, including its tray icon. Double-click **`Codex Predictions.exe`**. Existing windows stay untouched.
 3. In a local chat with predictions enabled, start typing during a reply. When **Ready** appears, open **Prediction** above the editor. Click the text or **Copy** to copy it without pasting or sending.
 
+**In development** — In the current prediction or a history detail, **Insert** puts the text at the cursor without using the clipboard or sending. Undo with Ctrl+Z. If text is selected, place the cursor first. Finish any active IME composition before inserting.
+
 After a full quit, use this launcher for the panel or the official Start menu entry for the regular app.
 
 ## Windows startup
@@ -95,6 +97,8 @@ Independent project, unaffiliated with OpenAI. [MIT + NO CLAUDE (MITNC-1.0)](LIC
 1. 从[发布页](https://github.com/wzhs-114/codex-prediction-archive/releases)下载 **Windows x64 完整 ZIP**，连同 `app` 文件夹一起解压。GitHub 自动生成的源码包不含启动器。
 2. 保存工作，完全退出 Codex，包括托盘里的实例。双击 **`Codex Predictions.exe`**。如果已有窗口在运行，启动器会保留原窗口并停止启动。
 3. 在启用了自动预测的本地对话里，趁回复还在进行就开始打字。出现「就绪」后，点输入框上方的「本轮预测」。点击正文或「复制」只会写入剪贴板，草稿不会被替换或发送。
+
+**开发中**　打开预测或历史详情，点右下角的「输入」就能把原文放到光标处，不占用剪贴板，也不会发送。按 Ctrl+Z 可以单独撤销。选中了草稿时先点一下要插入的位置，输入法还在组词时先完成选字。
 
 完全退出后，想用预测面板就从这个入口启动，想用原版就从开始菜单打开官方应用。
 

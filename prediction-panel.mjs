@@ -20,6 +20,8 @@ const messages = {
     empty:'No prediction yet',emptyPrevious:'No previous prediction',
     back:'Back',expand:'Show more',collapse:'Show less',
     copy:{idle:'Copy',busy:'Copying…',success:'Copied',error:'Copy failed'},
+    insert:{idle:'Insert',success:'Inserted',error:'Unavailable',composing:'Finish IME',caret:'Set cursor'},
+    insertHint:'Insert at the cursor without sending. Ctrl+Z to undo.',
     saved:'Local history',days:'Keep for',duration:n=>n===1?'1 day':n+' days',
     startup:'Codex at sign-in',startupOn:'On · Turn off',startupOff:'Off · Turn on',
     startupUnavailable:'Run Setup once to enable sign-in startup.',
@@ -49,6 +51,8 @@ const messages = {
     empty:'暂未收到本轮预测',emptyPrevious:'暂无上轮预测',
     back:'返回',expand:'展开全文',collapse:'收起全文',
     copy:{idle:'复制',busy:'复制中',success:'已复制',error:'复制失败'},
+    insert:{idle:'输入',success:'已输入',error:'暂不可用',composing:'请先选字',caret:'先点光标'},
+    insertHint:'在光标处输入，不发送。按 Ctrl+Z 可撤销。',
     saved:'本地历史',days:'保留',duration:n=>n+' 天',
     startup:'登录后启动 Codex',startupOn:'已开启 · 关闭',startupOff:'已关闭 · 开启',
     startupUnavailable:'请先运行一次 Setup 才能开启 Codex 自启',
@@ -268,10 +272,13 @@ const styles = `
     color: var(--accent);
     background: var(--wash);
   }
+  .foot [data-action=copy]:has(+ [data-action=insert]:not([hidden])):enabled:not(:hover):not([data-status=error]) {
+    background:transparent;color:var(--soft);
+  }
   .copy:hover:enabled { border-color: currentColor; }
   .surface:lang(en) .copy { width: 112px; }
   .copy:disabled { background: var(--hover); color: var(--soft); cursor: default; }
-  .copy[data-status=error] { background: var(--hover); color: var(--error); }
+  .copy:is([data-status=error],[data-status=composing],[data-status=caret]) { background: var(--hover); color: var(--error); }
   .copy[data-status=busy] { cursor: progress; }
   button:active:enabled { background: var(--wash); }
   [data-content], .empty { flex: 1; min-height: 0; }
@@ -332,7 +339,7 @@ const styles = `
   .bar,.foot,.group {display:flex;gap:4px;align-items:center;padding:4px 8px}
   .bar {justify-content:flex-start}
   .foot {flex:none;margin-top:auto;border-top:1px solid var(--rule)}
-  .foot .copy,.bar [data-action=settings] {margin-left:auto}
+  .foot [data-action=copy],.bar [data-action=settings] {margin-left:auto}
   button:not(.copy,.toggle) {min-height:28px;padding:2px 7px}
   .settings button {white-space:normal}
   button:not(.toggle,.copy):hover:enabled {background:var(--hover)}
@@ -356,21 +363,31 @@ const styles = `
     .group {padding:3px 5px;gap:2px}
     .group > span {flex-basis:100%;padding-inline:4px;font-size:12px}
     .group button {padding-inline:5px}
-    .foot {flex-wrap:wrap}
+    .foot {flex-wrap:wrap;justify-content:flex-end}
     .surface:lang(en) .copy {width:92px}
     .surface:lang(en) .copy svg {display:none}
+  }
+  @container (max-width: 335px) {
+    .foot .ready {display:none}
+  }
+  @container (max-width: 305px) {
+    .foot {padding-inline:4px;gap:2px}
+    .foot .copy,.surface:lang(en) .foot .copy {width:72px;font-size:12px}
+    .foot .copy svg {display:none}
+    .foot [data-action=expand] {padding-inline:2px;font-size:12px}
   }
   @container (max-width: 200px) {
     .bar,.foot {padding:3px;gap:1px;flex-wrap:wrap}
     button:not(.copy,.toggle) {padding:1px 3px}
     .copy svg {display:none}
-    .copy,.surface:lang(en) .copy {width:auto;min-width:62px}
+    .foot .copy,.surface:lang(en) .foot .copy {width:auto;min-width:60px}
   }
 `;
 
 const paths = {
   mark: 'M5 3.5h10A2.5 2.5 0 0 1 17.5 6v7a2.5 2.5 0 0 1-2.5 2.5H9l-4 2.4v-2.4A2.5 2.5 0 0 1 2.5 13V6A2.5 2.5 0 0 1 5 3.5Z M6 8h8M6 11.5h4m3 0h.7',
   arrow: 'm5 12 5-5 5 5',
+  insert: 'M3 5V3h10v2M8 3v14M5 17h6M18 10h-7m3-3-3 3 3 3',
   copy: 'M8.5 7h7A1.5 1.5 0 0 1 17 8.5v8a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 16.5v-8A1.5 1.5 0 0 1 8.5 7ZM4 13H3.5A1.5 1.5 0 0 1 2 11.5v-8A1.5 1.5 0 0 1 3.5 2h7A1.5 1.5 0 0 1 12 3.5V4',
   success: 'm3.5 10 4.2 4.2L16.5 5.5',
   error: 'M10 2a8 8 0 1 0 0 16 8 8 0 1 0 0-16ZM10 6v5m0 3v.1',
@@ -491,7 +508,7 @@ export function mountPanel(options) {
   const bar = element(sheet, 'div', { class: 'bar' });
   function action(parent,id,label,fn) {
     const button=element(parent,'button',{type:'button','data-action':id},label);
-    button.addEventListener('click',()=>{if(!destroyed)fn()});
+    button.addEventListener('click',event=>{if(!destroyed)fn(event)});
     return button;
   }
   const current=action(bar,'current','',()=>show('current'));
@@ -512,6 +529,11 @@ export function mountPanel(options) {
   copyButton.className='copy';
   const copyIcon=icon(copyButton,'copy',15);
   const copyLabel=element(copyButton,'span');
+  const insertButton=action(foot,'insert','',onInsert);
+  insertButton.className='copy';
+  const insertIcon=icon(insertButton,'insert',15);
+  const insertLabel=element(insertButton,'span');
+  let armed=false,insertStatus='idle';
   const live=element(surface,'span',{class:'live',role:'status','aria-atomic':'true'});
 
   let storage;
@@ -671,7 +693,14 @@ export function mountPanel(options) {
     copyButton.dataset.status=status;
     copyIcon.firstChild.setAttribute('d',paths[status]??paths.copy);
     copyLabel.textContent=awaitingRetention()?t.sync:t.copy[status];
-    live.textContent=status==='success'||status==='error'?t.copy[status]:'';
+    const result=insertStatus;
+    insertButton.hidden=!reading||!options.insert;
+    insertButton.disabled=copyButton.disabled||status==='busy';
+    insertButton.dataset.status=result;
+    insertButton.setAttribute('title',t.insertHint);
+    insertIcon.firstChild.setAttribute('d',paths[result]??paths.insert);
+    insertLabel.textContent=t.insert[result];
+    live.textContent=result!=='idle'?t.insert[result]:status==='success'||status==='error'?t.copy[status]:'';
     for(const {button,key,value} of choices){
       button.setAttribute('aria-pressed',String((config?.[key]??prefs[key])===value));
       if(key==='days')button.disabled=saving||!config;
@@ -699,19 +728,22 @@ export function mountPanel(options) {
     if(destroyed)return false;
     const next=reducePanel(state,event);
     if(next===state)return false;
-    state=next;
-    win.clearTimeout(timer);
-    render();
+    setState(next);
     return true;
   }
   function textFor(view){
     if(view==='detail')return detail?.text??'';
     return view==='current'?(pinned??original)?.text??'':'';
   }
-  function refreshText(){
-    state={...state,text:textFor(page),status:'idle'};
+  function setState(next,result='idle'){
+    state=next;
+    armed=false;
+    insertStatus=result;
     win.clearTimeout(timer);
     render();
+  }
+  function refreshText(){
+    setState({...state,text:textFor(page),status:'idle'});
   }
   async function configure(action,value){
     if(!options.archive||pendingAction)return;
@@ -786,11 +818,27 @@ export function mountPanel(options) {
     else clearRecords();
     if(page==='settings')configure('settings');
   }
+  function textKind(){
+    return page==='detail'?'history':pinned?'pinned':'current';
+  }
+  // A turn or history page may change while the pointer is held down.
+  insertButton.addEventListener('pointerdown',()=>{armed=true});
+  function onInsert(event){
+    if(!event.isTrusted||event.detail>1||(event.detail&&!armed)||
+       !state.open||!state.text||insertButton.hidden||insertButton.disabled||awaitingRetention())return;
+    armed=false;
+    const request=state;
+    let result='error';
+    try{result=options.insert(request.text,textKind())}catch{}
+    if(destroyed||request!==state)return;
+    setState({...state,status:'idle'},result);
+    timer=win.setTimeout(()=>dispatch({type:'clear'}),1800);
+  }
   async function onCopy(){
     if(awaitingRetention()||!dispatch({type:'copy'}))return;
     const request=state;
     let ok=false;
-    try{await options.copy(request.text,page==='detail'?'history':pinned?'pinned':'current');ok=true}catch{}
+    try{await options.copy(request.text,textKind());ok=true}catch{}
     if(dispatch({type:'result',request,ok})){
       timer=win.setTimeout(()=>dispatch({type:'clear'}),2400);
     }

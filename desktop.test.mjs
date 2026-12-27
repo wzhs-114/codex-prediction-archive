@@ -51,8 +51,11 @@ test('late events and stale clipboard requests are discarded across scope switch
    scope={...A,accountId:'another'};notify(true);scope=A;notify(true);
    jobs[0](row);await new Promise(setImmediate);assert.equal(display,null);
    jobs[2]({...row,text:'new'});await new Promise(setImmediate);assert.equal(display,'new');
+   assert.throws(()=>callbacks.insert('unsaved','history'),/Inactive/);
+   assert.throws(()=>callbacks.insert('modified','current'),/Inactive/);
    const stale=callbacks;
    scope=null;notify(false);
+   assert.throws(()=>stale.insert('new','current'),/Inactive/);
    await assert.rejects(stale.copy('new'));assert.deepEqual(copied,[]);
    assert.equal(display,null);assert.equal(closed,3);
  }finally{control.close()}
