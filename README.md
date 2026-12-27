@@ -6,9 +6,9 @@
 
 **v0.4.0** · [Startup and updates](#windows-startup) now include an optional tray, separate sign-in controls, reversible shortcuts and manual upgrades.
 
-![Type during a reply, read and copy a prediction, then reopen an earlier one from History](docs/demo-en.gif)
+![Keep typing as a prediction arrives, copy a phrase, insert and undo, then send a saved prediction without losing the draft](docs/demo-en.gif)
 
-*Offline demo of the real panel with sample text and a simulated clipboard.*
+*Next version preview. Some features shown here are not available in v0.4.0. The real panel runs in an offline sample chat. Copying and sending are simulated.*
 
 ## Try it on Windows
 
@@ -94,9 +94,9 @@ Independent project, unaffiliated with OpenAI. [MIT + NO CLAUDE (MITNC-1.0)](LIC
 
 **v0.4.0 更新** · [新增独立托盘和可还原的桌面快捷方式](#选择启动方式)。托盘和 Codex 可分别设置登录自启，支持手动检查更新和原位升级。
 
-![提前写草稿，展开并复制自动预测，再从历史中找回上一条记录](docs/demo-zh.gif)
+![打字时查看新预测，拖选复制、插入撤销，再从历史中只发一条预测，保留原稿](docs/demo-zh.gif)
 
-*真实面板的离线演示，使用模拟文本和剪贴板。*
+*下一版功能预览，部分操作尚未包含在 v0.4.0 中。真实面板运行在离线示例对话里，复制和发送均为模拟。*
 
 ### 第一次使用
 

@@ -40,7 +40,9 @@ The manual archive command stores `prediction-archive.sqlite` beside `companion.
 
 ## Rebuild the demo
 
-Use FFmpeg with libx264 and GIF support on PATH and the Chromium path from the offline test above. Run `node tools/render-demo.mjs` in the repository root. The script uses the actual panel, an in-memory SQLite archive, an isolated browser and synthetic inputs. It checks clipboard content, draft integrity and the selected history entry. The output under `.work/demo/{en,zh}/` includes the silent MP4, GIF and intermediate PNG frames. Keep private data out of this fixture.
+With FFmpeg (libx264 and GIF) on PATH and the browser path set as above, run `node tools/render-demo.mjs`. The recorder drives the bundled panel in an isolated sample chat. It verifies new predictions over a draft, partial copying, insertion and undo, history lookup in an in-memory SQLite database, and standalone submission to a local test callback. No real clipboard, desktop profile or message transport is used.
+
+Review the GIF and silent MP4 under `.work/demo-panel/{en,zh}/` before replacing `docs/demo-en.gif` and `docs/demo-zh.gif`. Use `--en` or `--zh` for one language, `--proof` for just the key frames under `proof-en` or `proof-zh`, or `--stills` to skip encoding. Keep all examples synthetic.
 
 ## 简体中文
 
@@ -86,4 +88,6 @@ $port = Read-Host '本机 Codex 测试端口'
 
 ### 重新录制演示
 
-安装支持 libx264 和 GIF 的 FFmpeg，沿用上方的浏览器路径，在仓库根目录运行 `node tools/render-demo.mjs`。脚本使用真实面板、内存 SQLite 和模拟文本，检查复制结果、草稿和历史记录。中英文无声视频、动图和中间帧放在 `.work/demo/{en,zh}/`。
+安装支持 libx264 和 GIF 的 FFmpeg，沿用上方的浏览器路径，在仓库根目录运行 `node tools/render-demo.mjs`。脚本在隔离的示例对话里操作真实面板，检查草稿上方出现的新预测、拖选复制、插入和撤销、内存 SQLite 历史回看以及只发预测时保留草稿。剪贴板和提交使用模拟回调，不连接真实桌面或发送消息。
+
+中英文动图和无声视频在 `.work/demo-panel/{en,zh}/`。确认效果后再替换 `docs/demo-en.gif` 和 `docs/demo-zh.gif`。可用 `--en` 或 `--zh` 单独录制，`--proof` 只在 `proof-en` 或 `proof-zh` 下预览关键帧，`--stills` 可跳过编码。请使用虚构示例。
