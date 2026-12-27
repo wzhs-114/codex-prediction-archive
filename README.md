@@ -4,11 +4,11 @@
 
 **Keep typing while Codex replies.** When you type early, the suggestion in the editor can disappear. This companion shows the [prediction Codex already generated](https://help.openai.com/en/articles/20001601-composer-predictions) above your draft. Read it, copy it, or keep writing. You decide what to send.
 
-**v0.4.0** · [Startup and updates](#windows-startup) now include an optional tray, separate sign-in controls, reversible shortcuts and manual upgrades.
+**[Download v0.5.0 for Windows x64](https://github.com/wzhs-114/codex-prediction-archive/releases/download/v0.5.0/Codex-Prediction-Archive-v0.5.0-windows-x64.zip)** · Copy a phrase, insert at the cursor or send just the prediction. Your draft stays in view.
 
 ![Keep typing as a prediction arrives, copy a phrase, insert and undo, then send a saved prediction without losing the draft](docs/demo-en.gif)
 
-*Next version preview. Some features shown here are not available in v0.4.0. The real panel runs in an offline sample chat. Copying and sending are simulated.*
+*Offline demo with the real panel and sample text. Copying and sending are simulated.*
 
 ## Try it on Windows
 
@@ -19,11 +19,11 @@
 
 1. Download the **Windows x64 ZIP** from [Releases](https://github.com/wzhs-114/codex-prediction-archive/releases). Extract the whole folder, including `app`. GitHub’s source archives omit the launcher.
 2. Save your work and fully quit Codex, including its tray icon. Double-click **`Codex Predictions.exe`**. Existing windows stay untouched.
-3. In a local chat with predictions enabled, start typing during a reply. When **Ready** appears, open **Prediction** above the editor. Use **Copy** to copy the full text without pasting or sending.
+3. In a local chat with predictions enabled, start typing during a reply. A new prediction opens above your draft by default. If the panel is collapsed, click the prediction button to open it.
 
-**Local preview · not in v0.4.0**
+### Choose what the button does
 
-Drag across prediction text and use Ctrl+C or **Copy part**. A click alone leaves the clipboard unchanged. The panel and history details share the same action.
+Click the copy icon for the whole prediction, or drag to select a phrase and press Ctrl+C or click the icon. The panel and history details share the same action.
 
 | Action | What happens when you click |
 | --- | --- |
@@ -37,7 +37,7 @@ After a full quit, use this launcher for the panel or the official Start menu en
 
 ## Windows startup
 
-The v0.4.0 ZIP includes all three tools. Earlier versions are portable only.
+The Windows ZIP includes all three tools. Versions before v0.4.0 are portable only.
 
 | I want to… | Open |
 | --- | --- |
@@ -65,7 +65,7 @@ To upgrade, exit the tray, close Setup and fully quit Codex. Extract the new ZIP
 ## Predictions and history
 
 - **History** lists saved predictions for this chat. Click a row for the full text or hover over the time for the date and seconds.
-- In the local preview, choose a top-right icon, a status label or an inline icon (beta). The inline icon moves to the top right when space is tight. Choose **Full width** or **Fit content** independently.
+- In **Settings**, choose a top-right icon, a status label or an inline icon (beta). The inline icon moves to the top right when space is tight. Choose **Full width** or **Fit content** independently.
 - **Automatically** opens the reader on a fresh prediction. A cached prediction stays closed. Hovering reveals a hidden button and clicking opens it. Opening never submits text.
 - Predictions may arrive late or never appear. Reading predictions makes no extra model requests. It can skip background chats or predictions whose ownership it cannot verify. A saved prediction says nothing about what you actually sent or approved.
 
@@ -92,11 +92,11 @@ Independent project, unaffiliated with OpenAI. [MIT + NO CLAUDE (MITNC-1.0)](LIC
 
 **趁 Codex 还在回答，先把下一句话写下来。** 提前打字时，输入框里的灰字可能会消失。只要 Codex 已经生成了可读取的[自动预测](https://help.openai.com/en/articles/20001601-composer-predictions)，你就能在草稿上方展开它。想看就看，想复制就复制，不用先删掉自己写的半句话。
 
-**v0.4.0 更新** · [新增独立托盘和可还原的桌面快捷方式](#选择启动方式)。托盘和 Codex 可分别设置登录自启，支持手动检查更新和原位升级。
+**[下载 v0.5.0 Windows x64 完整版](https://github.com/wzhs-114/codex-prediction-archive/releases/download/v0.5.0/Codex-Prediction-Archive-v0.5.0-windows-x64.zip)** · 边打字边看预测，可以拖选复制、在光标处插入，也可以只发预测、保留草稿。
 
 ![打字时查看新预测，拖选复制、插入撤销，再从历史中只发一条预测，保留原稿](docs/demo-zh.gif)
 
-*下一版功能预览，部分操作尚未包含在 v0.4.0 中。真实面板运行在离线示例对话里，复制和发送均为模拟。*
+*真实面板的离线演示，使用示例对话，复制和发送均为模拟。*
 
 ### 第一次使用
 
@@ -107,11 +107,11 @@ Independent project, unaffiliated with OpenAI. [MIT + NO CLAUDE (MITNC-1.0)](LIC
 
 1. 从[发布页](https://github.com/wzhs-114/codex-prediction-archive/releases)下载 **Windows x64 完整 ZIP**，连同 `app` 文件夹一起解压。GitHub 自动生成的源码包不含启动器。
 2. 保存工作，完全退出 Codex，包括托盘里的实例。双击 **`Codex Predictions.exe`**。如果已有窗口在运行，启动器会保留原窗口并停止启动。
-3. 在启用了自动预测的本地对话里，趁回复还在进行就开始打字。出现「就绪」后，点输入框上方的「本轮预测」。点「复制」可复制全文，草稿不会被替换或发送。
+3. 在启用了自动预测的本地对话里，趁回复还在进行就开始打字。默认情况下，新预测会在草稿上方自动展开。面板收起时，点预测按钮即可打开。
 
-**本地预览，尚未包含在 v0.4.0 中**
+### 选择按钮操作
 
-单击正文不会复制。拖选后按 Ctrl+C 或点「复制选中」可以只复制一段。本轮预测与历史详情共用以下按钮设置。
+点复制图标可复制全文。拖选后按 Ctrl+C 或点复制图标可只复制一段。单击正文不会改动剪贴板。本轮预测与历史详情共用以下按钮设置。
 
 | 按钮操作 | 点击效果 |
 | --- | --- |
@@ -125,7 +125,7 @@ Independent project, unaffiliated with OpenAI. [MIT + NO CLAUDE (MITNC-1.0)](LIC
 
 ### 选择启动方式
 
-v0.4.0 的 ZIP 包含以下三个程序。早期版本只有便携入口。
+Windows 完整版包含以下三个程序。v0.4.0 之前的版本仅支持便携启动。
 
 | 你想做什么 | 打开哪个文件 |
 | --- | --- |
@@ -153,7 +153,7 @@ v0.4.0 的 ZIP 包含以下三个程序。早期版本只有便携入口。
 ### 查看和回看预测
 
 - **历史**显示当前对话保存过的预测。点开一条可读全文，悬停可查看精确到秒的本地时间。
-- 本地预览可以选右上角图标、右上角就绪或内嵌图标（Beta）。底栏空间不足时内嵌图标会移到右上角。展开宽度可单独选同宽或自适应。
+- 在**齿轮设置**里可以选右上角图标、右上角就绪或内嵌图标（Beta）。底栏空间不足时内嵌图标会移到右上角。展开宽度可单独选同宽或自适应。
 - 自动展开只在新预测到达时触发。恢复缓存不会弹出，悬停只显示入口，点击才展开。展开不会触发发送。
 - 自动预测可能晚到，也可能没有。读取预测不额外请求模型，不保证收齐后台对话的预测。无法确认归属时会跳过。记录中的预测不能证明你发送或认可过其中的内容。
 
