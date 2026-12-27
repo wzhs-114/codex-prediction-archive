@@ -1,4 +1,4 @@
-# Codex Predictions · v0.5.0 · Windows x64
+# Codex Predictions · v0.5.1 · Windows x64
 
 1. Save your work. Fully quit Codex, including its tray icon. Closing the last window can leave it running.
 2. Extract the entire folder and double-click **Codex Predictions.exe**. Keep the adjacent `app` directory. You can create a shortcut to the EXE anywhere.
