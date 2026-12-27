@@ -19,7 +19,7 @@ const messages = {
     ready:'Ready',none:'None',history:'History',settings:'Settings',content:'Prediction text',
     empty:'No prediction yet',emptyPrevious:'No previous prediction',
     back:'Back',expand:'Show more',collapse:'Show less',
-    copy:{idle:'Copy',busy:'Copying…',success:'Copied',error:'Copy failed'},
+    copyPart:'Copy part',copy:{idle:'Copy',busy:'Copying…',success:'Copied',error:'Copy failed'},
     insert:{idle:'Insert',success:'Inserted',error:'Unavailable',composing:'Finish IME',caret:'Set cursor'},
     insertHint:'Insert at the cursor without sending. Ctrl+Z to undo.',
     saved:'Local history',days:'Keep for',duration:n=>n===1?'1 day':n+' days',
@@ -50,7 +50,7 @@ const messages = {
     ready:'就绪',none:'暂无',history:'历史',settings:'设置',content:'预测内容',
     empty:'暂未收到本轮预测',emptyPrevious:'暂无上轮预测',
     back:'返回',expand:'展开全文',collapse:'收起全文',
-    copy:{idle:'复制',busy:'复制中',success:'已复制',error:'复制失败'},
+    copyPart:'复制选中',copy:{idle:'复制',busy:'复制中',success:'已复制',error:'复制失败'},
     insert:{idle:'输入',success:'已输入',error:'暂不可用',composing:'请先选字',caret:'先点光标'},
     insertHint:'在光标处输入，不发送。按 Ctrl+Z 可撤销。',
     saved:'本地历史',days:'保留',duration:n=>n+' 天',
@@ -575,7 +575,7 @@ export function mountPanel(options) {
 
   let state=reducePanel(null,{type:'reset'});
   let page='current', returnTo='current', original=null, detail=null, pinned=null;
-  let older=false, suppressClick=false, readerScroll=null;
+  let older=false, readerScroll=null;
   let config=null, confirmClear=false, pendingAction=null, notice='', revision=0;
   let timer, destroyed=false, watching=false, full=false, drag, selection;
   let previewing=false, leaveTimer, midnightTimer;
@@ -692,7 +692,7 @@ export function mountPanel(options) {
     copyButton.setAttribute('aria-disabled',String(copyButton.disabled||status==='busy'));
     copyButton.dataset.status=status;
     copyIcon.firstChild.setAttribute('d',paths[status]??paths.copy);
-    copyLabel.textContent=awaitingRetention()?t.sync:t.copy[status];
+    updateCopyLabel();
     const result=insertStatus;
     insertButton.hidden=!reading||!options.insert;
     insertButton.disabled=copyButton.disabled||status==='busy';
@@ -834,11 +834,15 @@ export function mountPanel(options) {
     setState({...state,status:'idle'},result);
     timer=win.setTimeout(()=>dispatch({type:'clear'}),1800);
   }
+  function updateCopyLabel(){
+    copyLabel.textContent=awaitingRetention()?t.sync:selection&&state.status==='idle'?t.copyPart:t.copy[state.status];
+  }
   async function onCopy(){
     if(awaitingRetention()||!dispatch({type:'copy'}))return;
     const request=state;
     let ok=false;
-    try{await options.copy(request.text,textKind());ok=true}catch{}
+    const range=selection?{start:selection.startOffset,end:selection.endOffset}:null;
+    try{await options.copy(request.text,textKind(),range);ok=true}catch{}
     if(dispatch({type:'result',request,ok})){
       timer=win.setTimeout(()=>dispatch({type:'clear'}),2400);
     }
@@ -881,41 +885,84 @@ export function mountPanel(options) {
 
   // The document selection belongs to ProseMirror, including during IME.
   // Highlight a separate Range on drag without touching focus or Selection.
-  function clearSelection(){
-    if(drag)suppressClick=true;
-    if(selection)win.CSS.highlights.delete('cpa-selection');
-    drag=selection=null;
+  let scrollFrame;
+  function endDrag(){
+    drag=null;
+    if(scrollFrame)win.cancelAnimationFrame(scrollFrame);
+    scrollFrame=null;
   }
-  function offset(e){
-    const point=doc.caretPositionFromPoint?.(e.clientX,e.clientY,{shadowRoots:[root]});
+  function clearSelection(){
+    endDrag();
+    if(!selection)return;
+    win.CSS.highlights.delete('cpa-selection');
+    selection=null;
+    win.removeEventListener('keydown',selectionKey,true);
+    win.removeEventListener('pointerdown',outside,true);
+    win.removeEventListener('blur',clearSelection);
+    win.removeEventListener('beforeinput',clearSelection,true);
+    updateCopyLabel();
+  }
+  function outside(event){
+    if(!event.composedPath().includes(copyButton))clearSelection();
+  }
+  function selectionKey(event){
+    if(!event.isTrusted||!selection)return;
+    if(event.ctrlKey&&!event.altKey&&!event.shiftKey&&!event.metaKey&&
+       event.key.toLowerCase()==='c'&&!event.isComposing){
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if(!event.repeat&&state.open&&!content.hidden&&host.style.display!=='none')onCopy();
+    }else if(!['Control','Shift','Alt','Meta'].includes(event.key))clearSelection();
+  }
+  function offset(x,y){
+    const point=doc.caretPositionFromPoint?.(x,y,{shadowRoots:[root]});
     return point&&point.offsetNode===content.firstChild?point.offset:null;
+  }
+  function extendSelection(){
+    if(!drag||drag.from==null||!win.Highlight)return;
+    const box=content.getBoundingClientRect();
+    const to=offset(clamp(drag.x,box.left+2,box.right-6),clamp(drag.y,box.top+2,box.bottom-2));
+    if(to==null)return;
+    if(!selection){
+      if(to===drag.from)return;
+      selection=doc.createRange();
+      win.addEventListener('keydown',selectionKey,true);
+      win.addEventListener('pointerdown',outside,true);
+      win.addEventListener('blur',clearSelection);
+      win.addEventListener('beforeinput',clearSelection,true);
+      updateCopyLabel();
+    }
+    selection.setStart(content.firstChild,Math.min(to,drag.from));
+    selection.setEnd(content.firstChild,Math.max(to,drag.from));
+    win.CSS.highlights.set('cpa-selection',new win.Highlight(selection));
+    const speed=drag.y<box.top?-8:drag.y>box.bottom?8:0;
+    if(speed&&!scrollFrame){
+      scrollFrame=win.requestAnimationFrame(()=>{
+        scrollFrame=null;
+        const before=content.scrollTop;
+        content.scrollTop+=speed;
+        if(content.scrollTop!==before)extendSelection();
+      });
+    }
   }
   content.addEventListener('pointerdown',e=>{
     clearSelection();
     if(e.button!==0)return;
-    suppressClick=false;
-    drag={x:e.clientX,y:e.clientY,from:offset(e),moved:false};
+    if(state.status!=='idle'&&state.status!=='busy')dispatch({type:'clear'});
+    drag={x:e.clientX,y:e.clientY,from:offset(e.clientX,e.clientY)};
     if(e.isTrusted)content.setPointerCapture(e.pointerId);
   });
   content.addEventListener('pointermove',e=>{
-    if(!drag||!e.buttons)return;
-    if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>3)drag.moved=true;
-    const to=offset(e);
-    if(to==null||drag.from==null||!win.Highlight)return;
-    if(to!==drag.from)drag.moved=true;
-    if(!drag.moved)return;
-    selection=doc.createRange();
-    selection.setStart(content.firstChild,Math.min(to,drag.from));
-    selection.setEnd(content.firstChild,Math.max(to,drag.from));
-    win.CSS.highlights.set('cpa-selection',new win.Highlight(selection));
+    if(!drag||!(e.buttons&1))return;
+    drag.x=e.clientX;drag.y=e.clientY;
+    extendSelection();
   });
   content.addEventListener('pointercancel',clearSelection);
-  content.addEventListener('click',e=>{
-    const selected=root.getSelection?.();
-    if(!suppressClick&&!drag?.moved&&e.detail<=1&&!(selected&&!selected.isCollapsed&&content.contains(selected.anchorNode)))onCopy();
-    suppressClick=false;
-    drag=null;
+  content.addEventListener('pointerup',()=>{
+    endDrag();
+    if(selection?.collapsed)clearSelection();
   });
+  content.addEventListener('lostpointercapture',endDrag);
   function keepSelection(event){
     if(!event.composedPath().includes(toggle))pinPreview();
     if(event.cancelable)event.preventDefault();
@@ -926,7 +973,7 @@ export function mountPanel(options) {
     if(e.key==='Escape'&&state.open){
       e.preventDefault();onToggle();toggle.focus({preventScroll:true});
     }else if(e.target===content&&e.key==='Enter'){
-      e.preventDefault();onCopy();
+      e.preventDefault();
     }
   });
   root.addEventListener('pointerdown',keepSelection);

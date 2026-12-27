@@ -287,9 +287,13 @@ export function attach(editor,source,{
         }
         return data;
       }),
-      copy:async (text,kind)=>{
+      copy:async (text,kind,range)=>{
         authorizeText(text,kind);
-        await copy(text);
+        if(!range)return copy(text);
+        const {start,end}=range;
+        if(!Number.isInteger(start)||!Number.isInteger(end)||start<0||start>=end||end>text.length)
+          throw Error('Invalid selection');
+        return copy(text.slice(start,end));
       },
       insert:(text,kind)=>{
         authorizeText(text,kind);

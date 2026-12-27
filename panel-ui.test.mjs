@@ -45,7 +45,7 @@ function fixture(){
   return {doc,anchor,get,click,localStorage};
 }
 
-test('mounted 3×3 settings survive remount, run/idle, expand, direct copy, drag, failure, stable reading',async()=>{
+test('mounted 3×3 settings survive remount, run/idle, expand, button copy, drag, failure, stable reading',async()=>{
   const {anchor,click,get,localStorage,doc}=fixture();
   const copies=[];
   const widthAnchor={getBoundingClientRect:()=>({left:130,right:770,width:640,top:635})};
@@ -84,7 +84,9 @@ test('mounted 3×3 settings survive remount, run/idle, expand, direct copy, drag
     body.fire('pointermove',{buttons:1,clientX:9,clientY:9});
     body.click();
     assert.deepEqual(copies,[]);
-    body.click();await tick();
+    body.fire('pointerup');body.click();await tick();
+    assert.deepEqual(copies,[]);
+    click('copy');await tick();
     assert.equal(get('copy').dataset.status,'success');
     click('copy');await tick();
     assert.equal(get('copy').dataset.status,'error');
@@ -921,6 +923,8 @@ test('invalidated pointer sequence cannot copy even after text is cleared and re
     assert.deepEqual(copies,[]);
     body.fire('pointerdown',{button:0,clientX:5,clientY:5});
     body.click();await tick();
+    assert.deepEqual(copies,[]);
+    click('copy');await tick();
     assert.deepEqual(copies,['new']);
   }finally{panel.destroy()}
 });

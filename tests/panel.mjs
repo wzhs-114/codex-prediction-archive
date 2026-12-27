@@ -22,9 +22,9 @@ try{
   await page.evaluate(text=>{
     window.copies=[];window.inserts=[];
     const opts={anchor:document.querySelector('#editor'),
-      insert:(value,kind)=>{inserts.push([value,kind]);return 'success'},copy:async s=>{
+      insert:(value,kind)=>{inserts.push([value,kind]);return 'success'},copy:async (s,kind,range)=>{
       if(window.failCopy)throw Error();
-      copies.push(s);
+      copies.push(range?s.slice(range.start,range.end):s);
     }};
     window.panel=mountPanel(opts);
     window.runTurn=(running,value=text,turnId='second')=>{
@@ -61,6 +61,45 @@ try{
   assert.equal(await insert.innerText(),'已输入');
   assert.deepEqual(await page.evaluate(()=>copies),[]);
   await toggle.click();
+  await toggle.click();
+  const sampleText='开头这几字换行\n第二行结尾';
+  await page.evaluate(s=>panel.update({text:s}),sampleText);
+  const point=idx=>body.evaluate((el,i)=>{
+    const r=document.createRange();r.setStart(el.firstChild,i);r.setEnd(el.firstChild,i+1);
+    const b=r.getBoundingClientRect();return [b.left+1,b.top+b.height/2];
+  },idx);
+  const dragText=async(a,b)=>{
+    const start=await point(a),end=await point(b);
+    await page.mouse.move(...start);await page.mouse.down();
+    await page.mouse.move(...end,{steps:10});await page.mouse.up();
+  };
+  await dragText(2,11);
+  assert.equal(await act('copy').innerText(),'复制选中');
+  if(process.env.CPA_SELECTION_SHOT)await page.locator('.sheet').screenshot({path:process.env.CPA_SELECTION_SHOT});
+  assert.deepEqual(await page.evaluate(()=>copies),[]);
+  await page.keyboard.press('Control+c');
+  assert.deepEqual(await page.evaluate(()=>copies),[sampleText.slice(2,11)]);
+  await dragText(6,2);await act('copy').click();
+  assert.deepEqual(await page.evaluate(()=>copies),[sampleText.slice(2,11),sampleText.slice(2,6)]);
+  await body.click();
+  assert.equal(await act('copy').innerText(),'复制');
+  assert.deepEqual(await snapshot(),initial);
+  await dragText(2,5);
+  await page.mouse.click(3,3);
+  assert.equal(await page.evaluate(()=>CSS.highlights.has('cpa-selection')),false);
+  await ed.focus();await page.keyboard.press('End');await page.keyboard.press('Shift+ArrowLeft');
+  await page.evaluate(s=>{copies.length=0;panel.update({text:s})},text);
+  const longBox=await body.boundingBox();
+  await page.mouse.move(...await point(3));
+  await page.mouse.down();
+  await page.mouse.move(longBox.x+54,longBox.y+longBox.height+12,{steps:6});
+  await page.waitForFunction(()=>panel.host.shadowRoot.querySelector('[data-content]').scrollTop>20);
+  await page.mouse.up();
+  await page.keyboard.press('Control+c');
+  assert.ok(await page.evaluate(s=>copies.length===1&&copies[0].length>20&&s.slice(3).startsWith(copies[0]),text));
+  await page.evaluate(()=>{copies.length=0});
+  await toggle.click();
+  assert.equal(await page.evaluate(()=>CSS.highlights.has('cpa-selection')),false);
   for(const timing of ['always','smart','hidden'])for(const layout of ['minimal','standard','wide']){
     await toggle.click();await act('settings').click();
     await act('timing-'+timing).click();await act('layout-'+layout).click();
@@ -110,6 +149,8 @@ try{
   assert.equal(await toggle.getAttribute('aria-label'),'较早预测');
   assert.equal(await page.evaluate(()=>copies.length),0);
   await body.click({position:{x:35,y:39},clickCount:1});
+  assert.deepEqual(await page.evaluate(()=>copies),[]);
+  await act('copy').click();
   assert.deepEqual(await page.evaluate(()=>copies),[text]);
   const before=await act('copy').boundingBox();
   await page.evaluate(()=>window.failCopy=true);
