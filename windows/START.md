@@ -7,6 +7,10 @@
 
 `Codex Predictions Tray.exe` is an optional notification-area controller. It has no main window and does not open Codex unless you choose that menu action.
 
+### Prediction panel
+
+Open the gear to choose the entry, width and opening behavior. **Insert only** is the default. **One-click send** submits your whole draft and attachments after inserting. **Send prediction only** leaves them in the editor. Both send options require an explicit click and start real requests. Selecting a passage affects copying only.
+
 ## Optional shortcuts
 
 Run **Codex Predictions Setup.exe** to add a separate desktop link, or select an existing Codex link to back up and redirect. All choices start off. Only simple shortcuts to the supported app on your own desktop are eligible. Pinned items, custom arguments and other launchers stay unchanged. Review the paths under the selected item before applying. Uncheck it and save to restore the original.
@@ -41,6 +45,10 @@ To remove a managed install, exit the prediction tray, fully quit Codex and use 
 4. 要恢复原版，完全退出后从开始菜单打开官方应用。直接使用便携入口不会改动桌面或自启设置。
 
 `Codex Predictions Tray.exe` 是可选的通知区域控制程序。它没有主窗口，除非你主动选择菜单项，否则不会打开 Codex。
+
+### 预测面板
+
+点齿轮可设置入口、展开宽度和展开方式。默认「只输入」。「一键发送」会插入预测并提交整份草稿和附件，「只发预测」会保留原稿和附件。两种发送操作都需要主动点击，都会发起真实请求。拖选只影响复制。
 
 ### 可选的桌面快捷方式
 

@@ -1,3 +1,4 @@
+import {panelScript} from '../tools/panel-script.mjs';
 // Rebuild the silent README demos with Node 24, Playwright Core and FFmpeg.
 // All data belongs to the fixture. No desktop connection or system clipboard.
 import assert from 'node:assert/strict';
@@ -75,7 +76,7 @@ async function record(lang,t){
   });
   await page.goto('https://demo.invalid/');
   await page.locator('header img').evaluate(img=>img.decode());
-  const source=readFileSync(new URL('../prediction-panel.mjs',import.meta.url),'utf8');
+  const source=await panelScript();
   await page.addScriptTag({type:'module',content:source+'\nwindow.mountPanel=mountPanel;'});
   await page.waitForFunction(()=>window.mountPanel);
   await page.evaluate(({t,lang})=>{

@@ -1,3 +1,4 @@
+import {createDock} from './dock.mjs';
 const controlWidth = 162;
 const controlHeight = 34;
 const panelWidth = 396;
@@ -20,7 +21,7 @@ const messages = {
     empty:'No prediction yet',emptyPrevious:'No previous prediction',
     back:'Back',expand:'Show more',collapse:'Show less',
     copyPart:'Copy part',copy:{idle:'Copy',busy:'Copying…',success:'Copied',error:'Copy failed'},
-    insert:{idle:'Insert',success:'Inserted',error:'Unavailable',composing:'Finish IME',caret:'Set cursor'},
+    insert:{sending:'Sending…',submitted:'Requested',unsent:'Not sent',unknown:'Check chat',idle:'Insert',success:'Inserted',error:'Unavailable',composing:'Finish IME',caret:'Set cursor'},
     insertHint:'Insert at the cursor without sending. Ctrl+Z to undo.',
     saved:'Local history',days:'Keep for',duration:n=>n===1?'1 day':n+' days',
     startup:'Codex at sign-in',startupOn:'On · Turn off',startupOff:'Off · Turn on',
@@ -51,7 +52,7 @@ const messages = {
     empty:'暂未收到本轮预测',emptyPrevious:'暂无上轮预测',
     back:'返回',expand:'展开全文',collapse:'收起全文',
     copyPart:'复制选中',copy:{idle:'复制',busy:'复制中',success:'已复制',error:'复制失败'},
-    insert:{idle:'输入',success:'已输入',error:'暂不可用',composing:'请先选字',caret:'先点光标'},
+    insert:{sending:'提交中',submitted:'已提交',unsent:'未发送',unknown:'请核对',idle:'输入',success:'已输入',error:'暂不可用',composing:'请先选字',caret:'先点光标'},
     insertHint:'在光标处输入，不发送。按 Ctrl+Z 可撤销。',
     saved:'本地历史',days:'保留',duration:n=>n+' 天',
     startup:'登录后启动 Codex',startupOn:'已开启 · 关闭',startupOff:'已关闭 · 开启',
@@ -539,6 +540,10 @@ export function mountPanel(options) {
   let storage;
   try{storage=win.localStorage}catch{}
   const prefs=preferences(storage);
+  // Explicit visibility choices from the original panel take priority.
+  if(options.editor?.nodeType===1)try{
+    if(!storage?.getItem('cpa.timing'))prefs.timing='smart';
+  }catch{}
   const choices=[],groups=[];
   function group(key){
     const row=element(settings,'div',{class:'group',role:'group'});
@@ -611,8 +616,16 @@ export function mountPanel(options) {
   }
 
   const status=statusGeometry(anchor,widthAnchor,position);
+  const dock=options.editor?.nodeType===1&&createDock({concealed,
+    doc,win,editor:options.editor,host,root,surface,toggle,sheet,bar,foot,content,settings,historyButton,
+    current,gear,copyButton,insertButton,previousLabel,expand,availability,storage,
+    action,element,icon,position,onToggle,render,
+    get:()=>({page,language,state,pinned,full,timing:prefs.timing,running:options.running,
+      latest:!!original?.text&&!options.running&&!options.waiting&&!original.archived&&original.sourceTurnId===options.turnId})
+  });
   function position(){
     if(destroyed)return;
+    if(dock){dock.position(status);syncWatch();return}
     const stack=anchor.getBoundingClientRect();
     const editor=widthAnchor?.getBoundingClientRect();
     const bounds=status&&editor?.width&&editor.height?editor:
@@ -695,11 +708,23 @@ export function mountPanel(options) {
     updateCopyLabel();
     const result=insertStatus;
     insertButton.hidden=!reading||!options.insert;
-    insertButton.disabled=copyButton.disabled||status==='busy';
+    insertButton.disabled=copyButton.disabled||status==='busy'||['sending','submitted','unsent','unknown'].includes(result);
     insertButton.dataset.status=result;
     insertButton.setAttribute('title',t.insertHint);
     insertIcon.firstChild.setAttribute('d',paths[result]??paths.insert);
-    insertLabel.textContent=t.insert[result];
+    const only=(dock&&dock.delivery())==='only',busy=options.running||options.waiting;
+    const sending=only||(dock&&dock.delivery())==='send'&&!busy;
+    const sendAction=only?(language==='zh'?'只发预测':'Send only'):(language==='zh'?'发送':'Send');
+    if(dock)insertButton.toggleAttribute('data-only',only);
+    if(only){
+      if(busy)insertButton.disabled=true;
+      insertButton.title=busy?(language==='zh'?'请等本轮结束':'Wait for this reply'):
+        (language==='zh'?'只发送这条预测，保留草稿和附件':'Send only this prediction and keep the draft and attachments');
+    }else if(sending){
+      insertButton.title=language==='zh'?'插入预测并发送整个草稿及全部附件':'Insert and send the entire draft with all attachments';
+      if(result==='idle')insertIcon.firstChild.setAttribute('d','M10 17V3m-6 6 6-6 6 6');
+    }
+    insertLabel.textContent=sending&&result==='idle'?sendAction:t.insert[result];
     live.textContent=result!=='idle'?t.insert[result]:status==='success'||status==='error'?t.copy[status]:'';
     for(const {button,key,value} of choices){
       button.setAttribute('aria-pressed',String((config?.[key]??prefs[key])===value));
@@ -823,13 +848,27 @@ export function mountPanel(options) {
   }
   // A turn or history page may change while the pointer is held down.
   insertButton.addEventListener('pointerdown',()=>{armed=true});
-  function onInsert(event){
+  async function onInsert(event){
     if(!event.isTrusted||event.detail>1||(event.detail&&!armed)||
        !state.open||!state.text||insertButton.hidden||insertButton.disabled||awaitingRetention())return;
     armed=false;
     const request=state;
     let result='error';
-    try{result=options.insert(request.text,textKind())}catch{}
+    const mode=(dock&&dock.delivery());
+    const only=mode==='only';
+    if(only&&(options.running||options.waiting))return;
+    const send=only||mode==='send'&&!options.running&&!options.waiting;
+    if(send){
+      insertStatus='sending';
+      win.clearTimeout(timer);
+      render();
+    }
+    try{
+      const confirm=send?()=>!destroyed&&state===request&&dock.delivery()===mode&&
+        state.open&&insertStatus==='sending'&&!awaitingRetention():null;
+      const value=options.insert(request.text,textKind(),confirm,only);
+      result=send?await value:value;
+    }catch{}
     if(destroyed||request!==state)return;
     setState({...state,status:'idle'},result);
     timer=win.setTimeout(()=>dispatch({type:'clear'}),1800);
@@ -865,13 +904,15 @@ export function mountPanel(options) {
   // Only the button starts a preview. Crossing the gap to the sheet
   // briefly leaves the surface, so re-entry cancels the pending close.
   function previewOnButton(e){
-    if(prefs.layout==='wide'&&e.pointerType!=='touch'&&!e.buttons&&
+    if(!dock&&prefs.layout==='wide'&&e.pointerType!=='touch'&&!e.buttons&&
        concealed(prefs.timing,options.running,state.open)){
       previewing=true;
       dispatch({type:'toggle'});
     }
   }
+  let autoOpened=false;
   function onToggle(){
+    autoOpened=false;
     pinPreview();
     if(!dispatch({type:'toggle'}))return;
     if(!state.open){
@@ -997,14 +1038,20 @@ export function mountPanel(options) {
   localeObserver?.observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
   observer?.observe(anchor);
   if(widthAnchor&&widthAnchor!==anchor)observer?.observe(widthAnchor);
-  doc.body.append(host);
+  if(dock)dock.mount();else doc.body.append(host);
   render();
 
   return {
     host,
-    update(value){
+    update(value,fresh=false){
       if(destroyed)return;
+      const incoming=dock&&fresh&&dock.automatic()&&!options.running&&!options.waiting&&
+        !original&&value?.text&&value.sourceTurnId===options.turnId;
       original=value?.text?value:null;
+      if(incoming&&!state.open&&page==='current'&&!pinned){
+        autoOpened=true;
+        state={...state,open:true};
+      }
       if(page==='current'&&!pinned)dispatch({type:'update',value});
       else render();
     },
@@ -1023,6 +1070,8 @@ export function mountPanel(options) {
       if(page==='history')list();
     },
     transition(next){
+      if(dock&&autoOpened&&state.open&&page==='current'&&!drag&&!selection&&!pinned&&
+         (next.running!==options.running||next.turnId!==options.turnId))onToggle();
       // The reader owns its snapshot until an explicit switch. A second
       // running turn makes that snapshot older than the immediate predecessor.
       if(pinned){
@@ -1063,7 +1112,7 @@ export function mountPanel(options) {
       if(watching)options.watch?.(false);
       win.clearTimeout(timer);
       observer?.disconnect();
-      status?.close();
+      if(dock)dock.close();status?.close();
       localeObserver?.disconnect();
       win.removeEventListener('resize',position);
       win.removeEventListener('scroll',position,true);

@@ -1,7 +1,7 @@
+import {panelScript} from '../tools/panel-script.mjs';
 // Standalone offline Chromium test. No desktop resources, CDP endpoint or theme required.
 import {chromium} from 'playwright-core';
 import {checkStatusRows} from './status-row.mjs';
-import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,
   args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND']});
@@ -15,7 +15,7 @@ try{
     <div id="editor" contenteditable="true"></div>`})
     :route.abort());
   await page.goto('https://fixture.invalid/');
-  const source=readFileSync(new URL('../prediction-panel.mjs',import.meta.url),'utf8');
+  const source=await panelScript();
   await page.addScriptTag({type:'module',content:source+'\nwindow.mountPanel=mountPanel;'});
   await page.waitForFunction(()=>window.mountPanel);
   const text='  <img src=x>\r\n'+('第一行\n第二行\n'.repeat(15))+'  ';

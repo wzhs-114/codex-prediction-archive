@@ -1,3 +1,6 @@
+import {submitPredictionOnly} from './only.mjs';
+import {submitInserted} from './send.mjs';
+import {arrivalTracker} from './arrival.mjs';
 // Private renderer contract for build 48034. Do not enumerate queries, read
 // editor content or create a query observer which could start a fetch.
 import { readNative } from './prediction-plan.mjs';
@@ -127,6 +130,7 @@ export function binding(req,editor) {
     return null;
   }
   return {scope,read,subscribe,valid,client,
+    only:(text,current)=>submitPredictionOnly(req,node,editor,id,text,current),
     hasHostCache:typeof api?.readCachedUserMessagePrediction==='function'};
 }
 
@@ -145,7 +149,7 @@ function composerAnchor(editor){
 
 // Resolve the existing controller only on an explicit insert. A React ancestor
 // can belong to another composer, so require the exact live ProseMirror DOM.
-function insertAtCaret(editor,text){
+function insertAtCaret(editor,text,send){
   const doc=editor.ownerDocument;
   if(!doc.hasFocus()||!enabledEditor(editor)||
      [...doc.querySelectorAll(selector)].filter(enabledEditor).length!==1)return 'error';
@@ -168,7 +172,7 @@ function insertAtCaret(editor,text){
         view.dispatch(view.state.tr.setMeta('closeHistory$',true));
         view.focus();
       }
-      return 'success';
+      return send?submitInserted(editor,controller,tr.doc,send):'success';
     }
     if(el.hasAttribute('data-composer-input'))break;
   }
@@ -179,6 +183,7 @@ export function attach(editor,source,{
   mount=mountPanel,copy=text=>navigator.clipboard.writeText(text),request,trust={}
 }={}){
   let live=true,panel=null,stamp=0,current=null,detach,last,epoch=0;
+  const arrivals=arrivalTracker();
   let recording=true,clearRevision=0;
   let records=[],previous=null,historyRevision=0,expiredThrough=-Infinity;
   const unexpired=row=>expiredThrough===-Infinity||row.received>expiredThrough;
@@ -206,13 +211,14 @@ export function attach(editor,source,{
       const n=stamp;
       const result=await source.read(s,!trust.blocked);
       if(!live||n!==stamp||!same(s,source.scope()))return null;
+      if(result==null)arrivals.empty(s);
       return result;
     },
     change(value){
       if(!live||!value||!same(current,source.scope()))return;
       const s=current, generation=epoch, revision=clearRevision;
       last={scope:s,value};
-      panel?.update(value);
+      panel?.update(value,arrivals.accept(s));
       if(request&&recording){
         // Accepted originals may finish saving as the next turn starts.
         const valid=()=>live&&epoch===generation&&revision===clearRevision&&sameThread(s,source.scope());
@@ -225,6 +231,7 @@ export function attach(editor,source,{
     if(!live)return;
     if(boundary){trust.blocked=true;epoch++;last=null;clear()}
     const next=source.scope();
+    arrivals.observe(next,boundary);
     if(!next||(next.waiting&&(!sameThread(current,next)||current.latestTurnId!==next.latestTurnId))){
       if(current){epoch++;clear()}
       return;
@@ -258,7 +265,7 @@ export function attach(editor,source,{
         ?panel?.pinned?.()?.text===text:(previous??session.get())?.text===text;
       if(!allowed)throw Error('Inactive');
     }
-    const options={anchor:composerAnchor(editor),widthAnchor:editor.closest('[class*="ComposerLayoutRoot-"]'),
+    const options={editor,waiting:!!next.waiting,anchor:composerAnchor(editor),widthAnchor:editor.closest('[class*="ComposerLayoutRoot-"]'),
       turnId:next.latestTurnId,running:!!next.running,previous,
       archive:request && (async(action,value)=>{
         if(!valid()||!['list','settings','enabled','clear','days','startup','tray'].includes(action))throw Error('Inactive');
@@ -295,9 +302,17 @@ export function attach(editor,source,{
           throw Error('Invalid selection');
         return copy(text.slice(start,end));
       },
-      insert:(text,kind)=>{
+      insert:(text,kind,confirm,only)=>{
         authorizeText(text,kind);
-        return insertAtCaret(editor,text);
+        if(!confirm)return only?'unsent':insertAtCaret(editor,text);
+        const safe=()=>live&&stamp===id&&!next.running&&!next.waiting&&same(next,source.scope())&&
+          enabledEditor(editor)&&[...editor.ownerDocument.querySelectorAll(selector)].filter(enabledEditor).length===1&&confirm();
+        if(!safe())return 'error';
+        if(only)return source.only?.(text,()=>{authorizeText(text,kind);return safe()})??'unsent';
+        return insertAtCaret(editor,text,()=>{
+          authorizeText(text,kind);
+          return safe();
+        });
       },
       watch:active=>{
         if(!live||stamp!==id||next.running||next.waiting)return;

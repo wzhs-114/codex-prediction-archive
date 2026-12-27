@@ -21,7 +21,17 @@
 2. Save your work and fully quit Codex, including its tray icon. Double-click **`Codex Predictions.exe`**. Existing windows stay untouched.
 3. In a local chat with predictions enabled, start typing during a reply. When **Ready** appears, open **Prediction** above the editor. Use **Copy** to copy the full text without pasting or sending.
 
-**In development** — Clicking prediction text leaves your clipboard alone. Drag to select part of a prediction and press Ctrl+C or choose **Copy part**. Click the text once to clear the selection. In the current prediction or a history detail, **Insert** puts the text at the cursor without using the clipboard or sending. Undo with Ctrl+Z. If text is selected, place the cursor first. Finish any active IME composition before inserting.
+**Local preview · not in v0.4.0**
+
+Drag across prediction text and use Ctrl+C or **Copy part**. A click alone leaves the clipboard unchanged. The panel and history details share the same action.
+
+| Action | What happens when you click |
+| --- | --- |
+| **Insert only** (default) | Insert at the cursor without using the clipboard. Undo with Ctrl+Z. |
+| **One-click send** | Insert, then send the entire draft **including existing text and attachments**. During a reply the button only inserts. |
+| **Send prediction only** | Submit the displayed prediction separately, keeping your draft and attachments. Unavailable during a reply. |
+
+Only choose a send option if you want a click to start a real turn. Review the full prediction first. Selecting text affects copying only. If delivery is uncertain, check the conversation before trying again.
 
 After a full quit, use this launcher for the panel or the official Start menu entry for the regular app.
 
@@ -55,8 +65,9 @@ To upgrade, exit the tray, close Setup and fully quit Codex. Extract the new ZIP
 ## Predictions and history
 
 - **History** lists saved predictions for this chat. Click a row for the full text or hover over the time for the date and seconds.
-- **Settings** lets you choose Always, Smart hide or Hover only, switch between Compact, Standard and Full width, and change the language. Colors follow Codex.
-- Predictions may arrive late or never appear. The companion makes no extra model requests. It can skip background chats or predictions whose ownership it cannot verify. A saved prediction says nothing about what you actually sent or approved.
+- In the local preview, choose a top-right icon, a status label or an inline icon (beta). The inline icon moves to the top right when space is tight. Choose **Full width** or **Fit content** independently.
+- **Automatically** opens the reader on a fresh prediction. A cached prediction stays closed. Hovering reveals a hidden button and clicking opens it. Opening never submits text.
+- Predictions may arrive late or never appear. Reading predictions makes no extra model requests. It can skip background chats or predictions whose ownership it cannot verify. A saved prediction says nothing about what you actually sent or approved.
 
 ## Privacy
 
@@ -98,7 +109,17 @@ Independent project, unaffiliated with OpenAI. [MIT + NO CLAUDE (MITNC-1.0)](LIC
 2. 保存工作，完全退出 Codex，包括托盘里的实例。双击 **`Codex Predictions.exe`**。如果已有窗口在运行，启动器会保留原窗口并停止启动。
 3. 在启用了自动预测的本地对话里，趁回复还在进行就开始打字。出现「就绪」后，点输入框上方的「本轮预测」。点「复制」可复制全文，草稿不会被替换或发送。
 
-**开发中**　单击预测正文不再复制。拖选一段，按 Ctrl+C 或点「复制选中」就能复制这部分，单击正文可取消选择。打开预测或历史详情，点右下角的「输入」就能把原文放到光标处，不占用剪贴板，也不会发送。按 Ctrl+Z 可以单独撤销。选中了草稿时先点一下要插入的位置，输入法还在组词时先完成选字。
+**本地预览，尚未包含在 v0.4.0 中**
+
+单击正文不会复制。拖选后按 Ctrl+C 或点「复制选中」可以只复制一段。本轮预测与历史详情共用以下按钮设置。
+
+| 按钮操作 | 点击效果 |
+| --- | --- |
+| **只输入**（默认） | 在光标处插入，不占用剪贴板。按 Ctrl+Z 可单独撤销。 |
+| **一键发送** | 先插入预测，再发送**整个草稿和所有附件**。对话运行时只输入。 |
+| **只发预测** | 单独提交显示的预测，保留草稿和附件。对话运行时不可用。 |
+
+选区只影响复制。点击发送前请核对完整内容，这会发起真实请求。如果显示「请核对」，先检查对话再决定是否重试。
 
 完全退出后，想用预测面板就从这个入口启动，想用原版就从开始菜单打开官方应用。
 
@@ -132,8 +153,9 @@ v0.4.0 的 ZIP 包含以下三个程序。早期版本只有便携入口。
 ### 查看和回看预测
 
 - **历史**显示当前对话保存过的预测。点开一条可读全文，悬停可查看精确到秒的本地时间。
-- **齿轮设置**里可以切换常驻、智能隐藏和悬停显示，选择极简、标准或同宽布局，也能切换中英文。配色跟随客户端。
-- 自动预测可能晚到，也可能没有。工具不额外请求模型，不保证收齐后台对话的预测。无法确认归属时会跳过。记录中的预测不能证明你发送或认可过其中的内容。
+- 本地预览可以选右上角图标、右上角就绪或内嵌图标（Beta）。底栏空间不足时内嵌图标会移到右上角。展开宽度可单独选同宽或自适应。
+- 自动展开只在新预测到达时触发。恢复缓存不会弹出，悬停只显示入口，点击才展开。展开不会触发发送。
+- 自动预测可能晚到，也可能没有。读取预测不额外请求模型，不保证收齐后台对话的预测。无法确认归属时会跳过。记录中的预测不能证明你发送或认可过其中的内容。
 
 ### 本地记录与隐私
 
