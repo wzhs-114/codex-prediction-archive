@@ -4,7 +4,7 @@
 
 **Keep typing while Codex replies.** When you type early, the suggestion in the editor can disappear. This companion shows the [prediction Codex already generated](https://help.openai.com/en/articles/20001601-composer-predictions) above your draft. Read it, copy it, or keep writing. You decide what to send.
 
-**[Download v0.5.1 for Windows x64](https://github.com/wzhs-114/codex-prediction-archive/releases/download/v0.5.1/Codex-Prediction-Archive-v0.5.1-windows-x64.zip)** · Copy a phrase, insert at the cursor or send just the prediction. Your draft stays in view.
+**[Download v0.5.2 for Windows x64](https://github.com/wzhs-114/codex-prediction-archive/releases/download/v0.5.2/Codex-Prediction-Archive-v0.5.2-windows-x64.zip)** · Copy a phrase, insert at the cursor or send just the prediction. Your draft stays in view.
 
 ![Keep typing as a prediction arrives, copy a phrase, insert and undo, then send a saved prediction without losing the draft](docs/demo-en.gif)
 
@@ -12,7 +12,7 @@
 
 ## Try it on Windows
 
-**Windows x64 · Microsoft Store package `26.1218.6710.0` only.** A Codex update may require a compatible build. The ZIP includes the runtime.
+**Windows x64 · Microsoft Store.** The launcher detects the installed package and checks the renderer interfaces at runtime. Major interface changes may still require an update. The ZIP includes the runtime.
 
 > [!IMPORTANT]
 > Use a trusted computer. The unsigned launcher opens a local debugging port that other programs on this computer could use to control Codex. Fully quit Codex to close it, even if the panel fails to load. New users start with **30 days of unencrypted local history**.
@@ -94,7 +94,7 @@ Independent project, unaffiliated with OpenAI. The source is licensed under the 
 
 **趁 Codex 还在回答，先把下一句话写下来。** 提前打字时，输入框里的灰字可能会消失。只要 Codex 已经生成了可读取的[自动预测](https://help.openai.com/en/articles/20001601-composer-predictions)，你就能在草稿上方展开它。想看就看，想复制就复制，不用先删掉自己写的半句话。
 
-**[下载 v0.5.1 Windows x64 完整版](https://github.com/wzhs-114/codex-prediction-archive/releases/download/v0.5.1/Codex-Prediction-Archive-v0.5.1-windows-x64.zip)** · 边打字边看预测，可以拖选复制、在光标处插入，也可以只发预测、保留草稿。
+**[下载 v0.5.2 Windows x64 完整版](https://github.com/wzhs-114/codex-prediction-archive/releases/download/v0.5.2/Codex-Prediction-Archive-v0.5.2-windows-x64.zip)** · 边打字边看预测，可以拖选复制、在光标处插入，也可以只发预测、保留草稿。
 
 ![打字时查看新预测，拖选复制、插入撤销，再从历史中只发一条预测，保留原稿](docs/demo-zh.gif)
 
@@ -102,7 +102,7 @@ Independent project, unaffiliated with OpenAI. The source is licensed under the 
 
 ### 第一次使用
 
-**仅支持 Windows x64 微软商店包 `26.1218.6710.0`。** Codex 更新后可能需要重新适配。运行环境已随包提供。
+**适用于 Windows x64 微软商店版 Codex。** 自动识别当前安装包并检查桌面接口。接口发生不兼容变化时仍需适配。运行环境已随包提供。
 
 > [!IMPORTANT]
 > 请在可信电脑上使用。启动器尚未签名，会开启本机调试端口，其他本机程序可能借此控制 Codex。即使面板没加载成功，也要完全退出 Codex 才能关闭端口。新用户默认开启本地记录，**预测原文以明文保存 30 天**。

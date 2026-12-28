@@ -1,4 +1,4 @@
-# Codex Predictions · v0.5.1 · Windows x64
+# Codex Predictions · v0.5.2 · Windows x64
 
 1. Save your work. Fully quit Codex, including its tray icon. Closing the last window can leave it running.
 2. Extract the entire folder and double-click **Codex Predictions.exe**. Keep the adjacent `app` directory. You can create a shortcut to the EXE anywhere.
@@ -29,7 +29,7 @@ Keep just one Codex launcher active in **Windows Settings → Apps → Startup**
 
 For a managed upgrade, exit the installed prediction tray, close its Setup, fully quit Codex including its tray, extract the new full ZIP to an empty folder and run the **new** Setup. Check the version and existing options, then click **Upgrade**. If files are in use, close the running copy and retry. If a previous operation was interrupted, use **Recover** before continuing. Portable users can run the launcher in the new folder directly.
 
-This release targets Store package **26.1218.6710.0** only. The launcher is unsigned. It starts the official app with a random loopback debugging port. Other local programs can potentially control that window through the port. Use only on a trusted machine. The port can remain open if panel startup fails or the panel disconnects, until you fully quit Codex.
+This release detects the current x64 Codex Store package. A changed version number or asset hash alone no longer blocks attachment. If the required interfaces change, the panel will stay disconnected. The launcher is unsigned. It starts the official app with a random loopback debugging port. Other local programs can potentially control that window through the port. Use only on a trusted machine. The port can remain open if panel startup fails or the panel disconnects, until you fully quit Codex.
 
 The companion uses the existing local history at `%LOCALAPPDATA%\CodexPredictionArchive\prediction-archive.sqlite`. New identities default to 30 days of local recording. Use the gear to disable recording. History is plaintext SQLite. No model requests are made by the companion. No theme or separate Node installation is required. The signed Node.js runtime is covered by `app/NODE-LICENSE.txt`.
 
@@ -68,7 +68,7 @@ To remove a managed install, exit the prediction tray, fully quit Codex and use 
 
 已使用固定目录时，先退出已安装的预测托盘、关闭旧设置窗口并完全退出 Codex（包括 Codex 托盘），再把新版完整 ZIP 解压到空目录，运行**新包里**的 Setup，核对版本与原有选项后点「升级」。若提示文件占用，请关闭运行中的版本后重试。若上次操作中断，先点「恢复上次操作」。仅用便携版时，直接从新目录启动即可。
 
-仅适配微软商店版 **26.1218.6710.0**。启动器尚未签名。启动时会开启一个随机本机调试端口，仅限可信电脑使用。其他本地程序也可能通过它控制该窗口。面板启动失败或断开后端口仍可能存在，完全退出 Codex 才能关闭。
+自动识别当前 x64 微软商店版 Codex，单纯的版本号或资源哈希变化不再阻止接入。必要接口不兼容时面板停止接入。启动器尚未签名。启动时会开启一个随机本机调试端口，仅限可信电脑使用。其他本地程序也可能通过它控制该窗口。面板启动失败或断开后端口仍可能存在，完全退出 Codex 才能关闭。
 
 沿用 `%LOCALAPPDATA%\CodexPredictionArchive\prediction-archive.sqlite` 的本地历史。新身份默认记录 30 天，可在齿轮设置里关闭。SQLite 明文保存。伴随程序不额外请求模型，无需安装主题或 Node.js。包内运行时许可见 `app/NODE-LICENSE.txt`。
 

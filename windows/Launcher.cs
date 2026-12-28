@@ -17,7 +17,6 @@ using System.Collections.Generic;
 
 internal static class Launcher {
     internal const string Family = "OpenAI.Codex_2p2nqsd0c76g0";
-    const string FullName = "OpenAI.Codex_26.1218.6710.0_x64__2p2nqsd0c76g0";
     static readonly string Folder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app");
     static readonly string Node = Path.Combine(Folder, "node.exe");
     static readonly string Data = Path.Combine(Environment.GetFolderPath(
@@ -35,10 +34,44 @@ internal static class Launcher {
             [MarshalAs(UnmanagedType.LPWStr)] string args, uint options, out int pid);
     }
 
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, ExactSpelling=true)]
+    static extern int GetPackagesByPackageFamily(string family, ref uint count,
+        [Out] IntPtr[] names, ref uint length, IntPtr buffer);
+
+    internal static bool StoreIdentity(string name) {
+        return name!=null && Regex.IsMatch(name,@"\AOpenAI\.Codex_(?:[0-9]{1,5}\.){3}[0-9]{1,5}_x64__2p2nqsd0c76g0\z");
+    }
+
+    // Resolve on each launch. Family, publisher and architecture stay fixed.
+    // Reject ambiguous registrations and package changes during discovery.
+    static string RegisteredPackage() {
+        uint count=0, size=0;
+        if(GetPackagesByPackageFamily(Family,ref count,null,ref size,IntPtr.Zero)!=122 ||
+           count==0 || count>128 || size==0 || size>65536)return null;
+        var names=new IntPtr[count];
+        IntPtr buffer=Marshal.AllocHGlobal(checked((int)size*2));
+        try {
+            if(GetPackagesByPackageFamily(Family,ref count,names,ref size,buffer)!=0)return null;
+            string result=null;
+            for(int i=0;i<count;i++) {
+                string item=Marshal.PtrToStringUni(names[i]);
+                if(!StoreIdentity(item))continue;
+                if(result!=null)return null;
+                result=item;
+            }
+            return result;
+        } finally {Marshal.FreeHGlobal(buffer);}
+    }
+
     internal static string DesktopPath() {
+        return PackageExe(RegisteredPackage());
+    }
+
+    static string PackageExe(string fullName) {
+        if(!StoreIdentity(fullName))return null;
         var path = new StringBuilder(4096);
         uint length = (uint)path.Capacity;
-        if (GetPackagePathByFullName(FullName, ref length, path) != 0) return null;
+        if (GetPackagePathByFullName(fullName, ref length, path) != 0) return null;
         string exe = Path.Combine(path.ToString(), "app", "ChatGPT.exe");
         return File.Exists(exe) ? exe : null;
     }
@@ -121,7 +154,8 @@ internal static class Launcher {
         uint length = 512;
         var package = new StringBuilder((int)length);
         if (GetPackageFullName(desktop.Handle, ref length, package) != 0 ||
-            package.ToString() != FullName) return false;
+            !StoreIdentity(package.ToString()) || String.IsNullOrEmpty(exe) ||
+            !String.Equals(PackageExe(package.ToString()),exe,StringComparison.OrdinalIgnoreCase)) return false;
         using (var row = new ManagementObject("Win32_Process.Handle='" + desktop.Id + "'")) {
             return String.Equals((string)row["ExecutablePath"], exe, StringComparison.OrdinalIgnoreCase)
                 && ExactCommand((string)row["CommandLine"], port);
@@ -233,8 +267,8 @@ internal static class Launcher {
 
     internal static string Message(int code) {
         switch (code) {
-            case 2: return Chinese ? "仅支持 Windows 商店版 Codex 26.1218.6710.0。请检查版本。"
-                : "This preview requires Codex 26.1218.6710.0 from the Microsoft Store.";
+            case 2: return Chinese ? "无法确认唯一的 Windows x64 商店版 Codex。请检查安装或等待更新完成。"
+                : "Could not identify a unique x64 Codex Store installation. Check the installation or wait for the update to finish.";
             case 3: return Chinese ? "Codex 已在运行，当前窗口保持不变。若已看到预测面板，直接使用即可。否则请保存工作，完全退出 Codex（包括托盘），再双击此入口。"
                 : "Codex is already running. If the panel is present, keep using it. Otherwise save your work, fully quit Codex (including the tray), then open this launcher.";
             case 7: return Chinese ? "另一项启动或设置操作正在进行，请稍后重试。"

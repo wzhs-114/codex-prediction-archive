@@ -17,7 +17,7 @@ npm run test:panel
 
 ## Manually connect to a test window
 
-This preview targets the **local main window** of Codex for Windows, app version `26.1218.51550` (build `48034`, entry `/assets/348410.ae13680dc4.js`). It depends on private desktop interfaces. A client update can break compatibility. An unsupported build or ambiguous target prevents installation.
+The Windows launcher resolves the registered x64 package under the official Codex family and checks the running process against its registered executable. The top-level app must have one loaded `348410.<hash>.js` entry and compatible prediction, identity, connection and turn exports. Hashes may change. A new entry ID, missing export, ambiguous registration or ambiguous page requires inspection. Passing the probe cannot guarantee unchanged behavior.
 
 > [!IMPORTANT]
 > The manual commands below require a verified debugging endpoint for your own trusted test window, bound to `127.0.0.1`. Debugging access gives control of the page. These commands do not launch Codex or open a port.
@@ -65,7 +65,7 @@ npm run test:panel
 
 ### 手动连接测试窗口
 
-当前仅面向 Windows 版 Codex 的**本地主窗口**，应用版本 `26.1218.51550`，构建号 `48034`，入口为 `/assets/348410.ae13680dc4.js`。工具依赖桌面客户端内部接口，升级后可能失效。版本不匹配或无法唯一确定目标页面时，工具会拒绝挂载。
+Windows 启动器按官方包家族解析已注册的 x64 版本，并核对运行进程与商店包路径。主页面必须有唯一已加载的 `348410.<哈希>.js` 入口，且预测、身份、连接与回合接口可用。资源哈希可以变化。入口编号变化、接口缺失、安装身份或页面不唯一时停止接入。通过接口检查不能保证后续行为完全相同。
 
 > [!IMPORTANT]
 > 下方手动命令要求你自己的可信测试窗口已经提供仅绑定到 `127.0.0.1` 的本机调试端口。调试连接具有页面控制权限。这些命令不会启动 Codex 或开启端口。

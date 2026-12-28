@@ -1,14 +1,13 @@
 import {submitPredictionOnly} from './only.mjs';
 import {submitInserted} from './send.mjs';
 import {arrivalTracker} from './arrival.mjs';
-// Private renderer contract for build 48034. Do not enumerate queries, read
+// Private renderer contract validated at startup. Do not enumerate queries, read
 // editor content or create a query observer which could start a fetch.
 import { readNative } from './prediction-plan.mjs';
 import { createSession } from './prediction-session.mjs';
 import { resolveScope, resolveRunning, resolveWaiting, matchesUpdate } from './prediction-scope.mjs';
 import { mountPanel } from './prediction-panel.mjs';
 
-export const entry = '/assets/348410.ae13680dc4.js';
 const selector = '[data-composer-input] .ProseMirror[contenteditable="true"]';
 const enabledEditor = e => e?.isConnected && e.matches(selector) &&
   !e.closest('[inert],[hidden],[data-app-shell-active-page="false"]') && e.getClientRects().length;

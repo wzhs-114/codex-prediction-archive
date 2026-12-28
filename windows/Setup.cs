@@ -186,8 +186,8 @@ internal sealed class SetupView {
             "上一次设置被中断，请先恢复。"),true);
         else if(older) Status(T("This package is older. Open Setup in the installed folder.",
             "这是旧安装包，请从安装目录打开新版设置。"),true);
-        else if(app.Official==null) Status(T("Requires Codex Store package 26.1218.6710.0. Existing shortcuts can still be restored.",
-            "需要 Codex 商店包 26.1218.6710.0，已接管的入口仍可还原。"),true);
+        else if(app.Official==null) Status(T("Requires a unique x64 Codex Store installation. Existing shortcuts can still be restored.",
+            "需要可唯一识别的 x64 Codex 商店版，已接管的入口仍可还原。"),true);
     }
     void Navigate(string path) {
         try { Open(path); }

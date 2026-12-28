@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {attach} from './desktop.mjs';
 import {selectDesktop} from './preview.mjs';
-import {supportsDesktop} from './bootstrap.mjs';
+import {supportsDesktop,compatibleRenderer,desktopEntry} from './bootstrap.mjs';
 
 test('preload version, top-level app page and loaded entry must all match',()=>{
   const version='26.1218.51550';
@@ -15,6 +15,15 @@ test('preload version, top-level app page and loaded entry must all match',()=>{
   };
   const bridge={sentryInitOptions:{appVersion:version}};
   assert.equal(matches(bridge),true);
+  const next={sentryInitOptions:{appVersion:'26.1218.102019'}};
+  const fresh={type:'module',src:'app://-/assets/348410.b2dfa1a12d.js'};
+  const win={location,electronBridge:next,document:{scripts:[fresh]}};
+  win.top=win;
+  assert.equal(desktopEntry(win),fresh.src);
+  for(const scripts of [[script,fresh],[],[{...fresh,type:'text/javascript'}],
+    ...['?query','#fragment','/more'].map(suffix=>[{...fresh,src:fresh.src+suffix}]),
+    ...['https://example.org','app://other'].map(origin=>[{...fresh,src:fresh.src.replace('app://-',origin)}])])
+    assert.equal(matches(next,{document:{scripts}}),false);
   for(const bad of [null,{}, {getAppVersion:()=>version},
     {getAppVersion:()=>version,sentryInitOptions:{appVersion:'different'}}]){
     assert.equal(matches(bad),false);
@@ -24,6 +33,20 @@ test('preload version, top-level app page and loaded entry must all match',()=>{
     {document:{scripts:[{...script,src:'app://-/assets/old.js'}]}}]){
     assert.equal(matches(bridge,overrides),false);
   }
+});
+
+test('capability probe checks the required read interfaces without resolving or reading anything',()=>{
+  let reads=0;
+  const read=()=>{reads++};
+  const a={resolve:read};
+  const modules={acXn:{P:{id:Symbol()}},ppbW:{S:a,b:a,u:a},tIwb:{chatGptAuthenticatedAccountId$:a,o:a},
+    tLJG:{q:a,f:a,a,A:a},qFGj:{C:a,yC:a},Bi57:{y:a},oguo:{S:a,p:read},
+    J3me:{appServices:{cumberbatch:{readCachedUserMessagePrediction:read}}}};
+  assert.equal(compatibleRenderer(id=>modules[id]),true);
+  for(const id of Object.keys(modules))
+    assert.equal(compatibleRenderer(key=>key===id?{}:modules[key]),false);
+  assert.equal(compatibleRenderer(()=>{throw Error()}),false);
+  assert.equal(reads,0);
 });
 
 test('only a unique app main page on the supplied loopback endpoint is eligible',()=>{

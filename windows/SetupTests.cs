@@ -214,6 +214,11 @@ internal static class SetupTests {
         string dir=Directory.CreateDirectory(Path.Combine(Path.GetFullPath(".work"),"setup-test-"+Guid.NewGuid().ToString("N"))).FullName;
         Console.WriteLine(dir);
         try {
+            foreach(var version in new[]{"26.1218.6710.0","26.1218.14179.0","27.101.9999.0"})
+                Test(Launcher.StoreIdentity("OpenAI.Codex_"+version+"_x64__2p2nqsd0c76g0"),"Store update "+version);
+            foreach(var bad in new[]{null,"OpenAI.Codex_26.1.2.3_x64__other","OpenAI.Codex_26.1.2.3_arm64__2p2nqsd0c76g0",
+                "OpenAI.Codex_26.1.2.3_x64_resources_2p2nqsd0c76g0","Other.Codex_26.1.2.3_x64__2p2nqsd0c76g0"})
+                Test(!Launcher.StoreIdentity(bad),"reject unrelated package");
             Releases();
             Exercise(dir);
             Console.WriteLine("Windows setup checks: "+count);
