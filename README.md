@@ -69,6 +69,8 @@ To upgrade, exit the tray, close Setup and fully quit Codex. Extract the new ZIP
 - **Automatically** opens the reader on a fresh prediction. A cached prediction stays closed. Hovering reveals a hidden button and clicking opens it. Opening never submits text.
 - Predictions may arrive late or never appear. Reading predictions makes no extra model requests. It can skip background chats or predictions whose ownership it cannot verify. A saved prediction says nothing about what you actually sent or approved.
 
+[Research note: Can a completed turn produce a second prediction event?](docs/research/composer-prediction-resume.md) Includes two anonymized datasets and a reproducible count of events after resume.
+
 ## Privacy
 
 Hiding the panel keeps your recording preference unchanged. Under **Settings → Local history**, choose **1, 7, 30 or 90 days** or turn recording off. Turning it off keeps existing entries. To delete this chat’s history, turn recording off first, then confirm **Clear this chat**.
@@ -156,6 +158,8 @@ Windows 完整版包含以下三个程序。v0.4.0 之前的版本仅支持便�
 - 在**齿轮设置**里可以选右上角图标、右上角就绪或内嵌图标（Beta）。底栏空间不足时内嵌图标会移到右上角。展开宽度可单独选同宽或自适应。
 - 自动展开只在新预测到达时触发。恢复缓存不会弹出，悬停只显示入口，点击才展开。展开不会触发发送。
 - 自动预测可能晚到，也可能没有。读取预测不额外请求模型，不保证收齐后台对话的预测。无法确认归属时会跳过。记录中的预测不能证明你发送或认可过其中的内容。
+
+[研究记录：恢复旧对话后，同一回合会再次出现预测事件吗？](docs/research/composer-prediction-resume.md) 附两份脱敏数据和复算示例（英文）。
 
 ### 本地记录与隐私
 
