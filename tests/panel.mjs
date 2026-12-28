@@ -348,7 +348,8 @@ async function checkLanguageAndTheme(page,act){
   assert.equal(await act('startup').innerText(),'已关闭 · 开启');
   await act('startup').click();
   await page.waitForFunction(()=>panel.host.shadowRoot.querySelector('[data-action="startup"]').textContent==='已开启 · 关闭');
-  assert.ok((await page.locator('.note').innerText()).includes('已保存，下次登录 Windows 时生效'));
+  const settingsNote=page.locator('.settings .note');
+  assert.ok((await settingsNote.innerText()).includes('已保存，下次登录 Windows 时生效'));
   await act('tray').waitFor();
   assert.equal(await act('tray').innerText(),'已关闭 · 开启');
   await page.evaluate(()=>window.slow=true);
@@ -369,13 +370,13 @@ async function checkLanguageAndTheme(page,act){
   await page.evaluate(()=>window.extraSettings={conflict:true,trayDisabled:true,startup:false});
   await act('settings').click();
   assert.equal(await act('startup').innerText(),'已关闭 · 开启');
-  assert.match(await page.locator('.note').innerText(),/Windows 已禁用预测托盘自启.*其他 Codex/);
+  assert.match(await settingsNote.innerText(),/Windows 已禁用预测托盘自启.*其他 Codex/);
   await act('back').click();
   await page.evaluate(()=>window.extraSettings={available:false,issue:'startupUpgrade'});
   await act('settings').click();
   assert.equal(await act('tray').isDisabled(),true);
   assert.equal(await act('startup').isDisabled(),true);
-  assert.match(await page.locator('.note').innerText(),/安装版本不同/);
+  assert.match(await settingsNote.innerText(),/安装版本不同/);
   await page.evaluate(()=>window.extraSettings={});
   await act('language-en').click();
   assert.equal(await lang(),'en');

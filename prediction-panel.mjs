@@ -36,7 +36,7 @@ const messages = {
     clear:'Clear this chat',confirm:'Confirm clear',cleared:'History cleared for this chat',
     unavailable:'History is unavailable in preview mode.',
     failure:'History unavailable. Check the local connection.',
-    loading:'Loading…',hint:'Select a prediction to view it in full.',
+    loading:'Loading…',retry:'Retry',hint:'Select a prediction to view it in full.',
     noRecords:'No saved predictions or history is off.',newest:'Latest',older:'Older'
   },
   zh: {
@@ -66,7 +66,7 @@ const messages = {
     on:'已开启 · 关闭',off:'已关闭 · 开启',unknown:'状态未知',sync:'同步中…',
     clear:'清空本线程',confirm:'确认清空',cleared:'本线程历史已清空',
     unavailable:'一次性预览未连接历史库',failure:'历史不可用，请检查本地连接',
-    loading:'读取中…',hint:'本线程 · 点击查看原文',noRecords:'暂无历史或记录已关闭',
+    loading:'读取中…',retry:'重试',hint:'本线程 · 点击查看原文',noRecords:'暂无历史或记录已关闭',
     newest:'最新记录',older:'更早记录'
   }
 };
@@ -351,6 +351,9 @@ const styles = `
   .group > span {color:var(--soft);min-width:5em}
   .surface:lang(en) .group > span {min-width:6.5em}
   .records button {width:100%;display:block;text-align:left;text-overflow:ellipsis;overflow:hidden}
+  .records button:disabled{color:var(--soft);cursor:default}
+  .records button[data-progress=loading]{color:var(--accent);cursor:progress}
+  .records button[data-progress=retry]{color:var(--error)}
   .wide [data-content] {padding:9px 14px;line-height:25px}
   [data-content] {cursor:text;touch-action:pan-y}
   ::highlight(cpa-selection) {background:color-mix(in srgb,var(--brand) 34%, transparent);color:inherit}
@@ -523,7 +526,7 @@ export function mountPanel(options) {
   icon(empty,'lines',26);
   const message=element(empty,'span');
   const foot=element(sheet,'div',{class:'foot'});
-  const back=action(foot,'back','',()=>show(page==='detail'?'history':returnTo));
+  const back=action(foot,'back','',()=>show(page==='detail'?'history':returnTo,true));
   const previousLabel=element(foot,'span',{class:'ready'});
   const expand=action(foot,'expand','',()=>{full=!full;position()});
   const copyButton=action(foot,'copy','',onCopy);
@@ -792,7 +795,12 @@ export function mountPanel(options) {
       notice=action==='startup'?'startupFailure':action==='tray'?'trayFailure':'failure';
     }finally{pendingAction=null;render()}
   }
+  // Keep just the displayed page while reading a detail or editing settings.
+  // Clear it synchronously on revocation, close or an identity boundary.
+  let historyView=null;
   function clearRecords(){
+    historyView=null;
+    records.setAttribute('aria-busy','false');
     win.clearTimeout(midnightTimer);
     historyLabels.clear();
     records.replaceChildren();
@@ -812,25 +820,68 @@ export function mountPanel(options) {
     historyLabels.set(node,label);
     node.textContent=label();
   }
-  async function list(cursor=0){
+  async function list(cursor=0,restore=false,trigger){
     const id=++revision;
-    clearRecords();
-    const info=element(records,'div',{class:'note'});
-    historyLabel(info,()=>options.archive?t.loading:t.unavailable);
+    const old=historyView;
+    if(!old){
+      clearRecords();
+      historyView={cursor:0,info:element(records,'div',{class:'note',role:'status'}),buttons:[],nav:[],scroll:0};
+    }
+    const view=historyView;
+    const scroll=restore?view.scroll:records.scrollTop;
+    if(restore)records.scrollTop=scroll;
+    const focused=view.buttons.indexOf(root.activeElement);
+    for(const button of view.buttons){
+      button.disabled=true;
+      button.dataset.progress=button===trigger?'loading':'';
+    }
+    if(trigger)trigger.textContent=t.loading;
+    records.setAttribute('aria-busy',String(!!options.archive));
+    historyLabel(view.info,()=>options.archive?t.loading:t.unavailable);
     if(!options.archive)return;
     try{
       const {rows,more}=await options.archive('list',cursor);
       if(destroyed||id!==revision)return;
+      clearRecords();
+      const info=element(records,'div',{class:'note',role:'status'});
+      const nav=[];
+      historyView={cursor,info,nav,buttons:[],scroll:0};
+      const navigation=(key,target)=>{
+        const button=action(records,key,'',()=>list(target,false,button));
+        nav.push(button);
+        historyLabel(button,()=>button.dataset.progress==='loading'?t.loading:
+          button.dataset.progress==='retry'?t[key]+' · '+t.retry:t[key]);
+      };
       historyLabel(info,()=>rows.length?t.hint:t.noRecords);
-      if(cursor)historyLabel(action(records,'newest','',()=>list()),()=>t.newest);
+      if(cursor)navigation('newest',0);
       const entries=rows.map(row=>({
         row,button:action(records,'record','',()=>{detail=row;show('detail')})
       }));
       if(entries.length)updateHistoryTimes(entries);
-      if(more)historyLabel(action(records,'older','',()=>list(rows.at(-1).id)),()=>t.older);
-    }catch{if(!destroyed&&id===revision)historyLabel(info,()=>t.failure)}
+      if(more&&rows.length)navigation('older',rows.at(-1).id);
+      historyView.buttons=[...entries.map(e=>e.button),...nav];
+      records.scrollTop=restore?scroll:0;
+      if(focused>=0&&doc.activeElement===doc.body)
+        historyView.buttons[restore?focused:0]?.focus({preventScroll:true});
+    }catch{
+      if(destroyed||id!==revision)return;
+      records.setAttribute('aria-busy','false');
+      historyLabel(view.info,()=>t.failure);
+      // Old rows are display-only until the archive authorizes a new page.
+      for(const button of view.nav)button.disabled=false;
+      if(trigger){
+        trigger.dataset.progress='retry';
+        trigger.textContent=historyLabels.get(trigger)();
+      }else if(!view.retry){
+        const retry=action(records,'retry','',()=>list(cursor,true,retry));
+        view.retry=retry;
+        view.nav.push(retry);view.buttons.push(retry);
+        historyLabel(retry,()=>retry.dataset.progress==='loading'?t.loading:t.retry);
+      }
+    }
   }
-  function show(next){
+  function show(next,returning=false){
+    if(page==='history'&&historyView)historyView.scroll=records.scrollTop;
     if(next==='settings'&&page!=='settings'){
       returnTo=page;
       readerScroll=content.hidden?null:content.scrollTop;
@@ -839,8 +890,8 @@ export function mountPanel(options) {
     page=next;revision++;confirmClear=false;
     clearSelection();
     refreshText();
-    if(page==='history')list();
-    else clearRecords();
+    if(page==='history')list(returning?historyView?.cursor??0:0,returning);
+    else if(page==='current')clearRecords();
     if(page==='settings')configure('settings');
   }
   function textKind(){
@@ -848,6 +899,20 @@ export function mountPanel(options) {
   }
   // A turn or history page may change while the pointer is held down.
   insertButton.addEventListener('pointerdown',()=>{armed=true});
+  // Enter activates on press; Space activates on release. Reject repeats
+  // and a changed reader, while retaining native accessibility activation.
+  let spaceRequest;
+  insertButton.addEventListener('keydown',event=>{
+    if(event.key!==' '&&event.key!=='Enter')return;
+    if(event.repeat||event.isComposing){event.preventDefault();return}
+    if(event.key===' ')spaceRequest=state;
+  });
+  insertButton.addEventListener('keyup',event=>{
+    if(event.key!==' ')return;
+    if(spaceRequest!==state||event.isComposing)event.preventDefault();
+    spaceRequest=null;
+  });
+  insertButton.addEventListener('blur',()=>{spaceRequest=null});
   async function onInsert(event){
     if(!event.isTrusted||event.detail>1||(event.detail&&!armed)||
        !state.open||!state.text||insertButton.hidden||insertButton.disabled||awaitingRetention())return;
@@ -1026,9 +1091,17 @@ export function mountPanel(options) {
   surface.addEventListener('pointerenter',cancelClose);
   surface.addEventListener('pointerleave',closePreviewSoon);
   win.addEventListener('blur',closePreviewSoon);
+  function onScroll(event){
+    // The timeline scrolls independently of the fixed composer. Still
+    // track ancestors, status rows and the toolbar itself.
+    const target=event.target;
+    if(dock&&target!==doc&&target!==win&&!target?.contains?.(anchor)&&
+        (!anchor.contains?.(target)||options.editor.contains(target)))return;
+    position();
+  }
   doc.addEventListener('visibilitychange',syncWatch);
   win.addEventListener('resize',position);
-  win.addEventListener('scroll',position,true);
+  win.addEventListener('scroll',onScroll,true);
   viewport?.addEventListener('resize',position);
   viewport?.addEventListener('scroll',position);
   const observer=win.ResizeObserver&&new win.ResizeObserver(position);
@@ -1088,7 +1161,8 @@ export function mountPanel(options) {
       watching=false;
       revision++;
       refreshText();
-      if(page==='history'&&!records.querySelector('button'))list();
+      if(page==='history'&&(!historyView?.buttons.length||historyView.buttons.some(b=>b.disabled)))
+        list(historyView?.cursor??0,true);
       if(page==='settings')configure('settings');
     },
     archiveError(){notice='failure';render()},
@@ -1115,7 +1189,7 @@ export function mountPanel(options) {
       if(dock)dock.close();status?.close();
       localeObserver?.disconnect();
       win.removeEventListener('resize',position);
-      win.removeEventListener('scroll',position,true);
+      win.removeEventListener('scroll',onScroll,true);
       viewport?.removeEventListener('resize',position);
       viewport?.removeEventListener('scroll',position);
       host.remove();

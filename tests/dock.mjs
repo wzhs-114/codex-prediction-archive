@@ -3,6 +3,7 @@ import {mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {panelScript} from '../tools/panel-script.mjs';
+import {workflows} from './workflows.mjs';
 mkdirSync('.work',{recursive:true});
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,chromiumSandbox:true,
   args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND']});
@@ -351,6 +352,7 @@ try{
   await act('startup').getByText('已开启 · 关闭').waitFor();
   assert.equal(await act('delivery-only').getAttribute('aria-pressed'),'true');
   await page.evaluate(()=>panel.destroy());
+  await workflows(page,act,click,settle);
   assert.deepEqual(errors,[]);
   console.log('PASS dock modes, native budget, real flex geometry, crowd/restore, anchored actions, long/short, manual/auto and draft');
 }finally{await browser.close()}

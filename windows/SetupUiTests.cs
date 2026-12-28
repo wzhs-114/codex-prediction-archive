@@ -66,6 +66,43 @@ internal static class SetupUiTests {
         app.Apply(app.Inspect(),false,false,true,false);
         Assert(!Directory.Exists(app.Current),"remove real payload from isolated folder");
     }
+    static void ConcurrentChanges(string dir) {
+        var app=SetupTests.Fixture(dir,"0.5.2",new SignInStatus());
+        app.Apply(app.Inspect(),true,true,true,false,false);
+        var ui=new SetupView(app,true);
+        ui.Box("Tray").IsChecked=false;
+        Assert(Setup.ApplyPanelStartup(app,"codex-off")==0,"panel changes Codex sign-in while Setup is open");
+        Click(ui,"Apply");
+        Assert(!ui.On("Login") && !ui.On("Tray") && app.Inspect().Has("tray") && !app.Inspect().Has("login"),
+            "stale save reloads the external change and keeps the unapplied tray choice");
+        Capture(ui,"settings-changed");
+        Click(ui,"Apply");
+        Assert(!app.Inspect().Has("tray") && !app.Inspect().Has("login"),
+            "retry saves only the reviewed choices without reopening Setup");
+        ui.Box("Tray").IsChecked=true;
+        File.Delete(Path.Combine(app.Desktop,DesktopLinks.Name));
+        Click(ui,"Apply");
+        Assert(!ui.On("Desktop") && ui.On("Tray") && !app.Inspect().Has("tray"),
+            "a deleted link is reflected before an unrelated tray change");
+        Click(ui,"Apply");
+        Assert(app.Inspect().Has("tray") && !app.Inspect().Has("desktop"),
+            "save preserves the deliberate desktop deletion");
+        var json=new System.Web.Script.Serialization.JavaScriptSerializer();
+        Func<bool> unavailable=()=>{throw new UnauthorizedAccessException();};
+        var read=app.Inspect(false);
+        var blocked=json.Deserialize<Dictionary<string,bool>>(Setup.StartupStatus(read,true,unavailable,()=>true));
+        Assert(blocked["runtimeUnknown"] && blocked["available"] && blocked["tray"] && !blocked["startup"],
+            "process lookup failure leaves both sign-in states usable");
+        var partial=json.Deserialize<Dictionary<string,bool>>(Setup.StartupStatus(read,true,()=>true,unavailable));
+        Assert(partial["runtimeUnknown"] && partial["running"] && !partial["companion"],
+            "companion lookup failure retains known desktop state");
+        var closed=json.Deserialize<Dictionary<string,bool>>(Setup.StartupStatus(read,true,()=>false,unavailable));
+        Assert(!closed["runtimeUnknown"] && !closed["running"],"closed desktop needs no companion lookup");
+        File.WriteAllText(app.Pending,"interrupted operation");
+        Click(ui,"Apply");
+        Assert(ui.Snapshot.Pending && ui.B("Apply").Content.ToString()=="恢复上次操作" &&
+            ui.Get<TextBlock>("Status").Text.Contains("中断"),"a pending recovery overrides the generic stale settings hint");
+    }
     [STAThread]
     static void Main(string[] args) {
         try {
@@ -73,6 +110,7 @@ internal static class SetupUiTests {
             Directory.CreateDirectory(output);
             var application=new Application();
             var dir=Path.Combine(output,"fixture-"+Guid.NewGuid().ToString("N"));
+            ConcurrentChanges(Path.Combine(dir,"concurrent"));
             if(args.Length>1) VerifyPackage(Path.GetFullPath(args[1]),Path.Combine(dir,"package"));
             var status=new SignInStatus();
             var a=SetupTests.Fixture(dir,"0.4.0",status);

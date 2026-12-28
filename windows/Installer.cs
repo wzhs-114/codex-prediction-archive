@@ -37,11 +37,12 @@ internal sealed class SetupSnapshot {
 
 internal sealed class InstallProblem : Exception {
     public string Chinese;
-    public InstallProblem(string en, string zh) : base(en) { Chinese = zh; }
+    internal readonly bool Reload;
+    public InstallProblem(string en, string zh, bool reload=false) : base(en) { Chinese = zh; Reload = reload; }
 }
 
 internal sealed class Installer {
-    internal const string LauncherFile = "Codex Predictions.exe";
+    internal const string LauncherFile = DesktopLinks.LauncherFile;
     internal const string TrayFile = "Codex Predictions Tray.exe";
     internal const string SetupFile = "Codex Predictions Setup.exe";
     internal static readonly string[] Files = {
@@ -70,8 +71,7 @@ internal sealed class Installer {
     internal static Installer SystemInstall() {
         string source = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
         string startup = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
-        string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                                   "Programs", "Codex Prediction Archive");
+        string root = DesktopLinks.InstallRoot;
         var hashes = new Dictionary<string,string>();
         string version;
         using (var reader = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("Payload"))) {
@@ -170,9 +170,24 @@ internal sealed class Installer {
         Validate(state);
         return state;
     }
+    // A user can remove our generated shortcuts outside Setup. Only forget a
+    // definite deletion. A redirected original, an inaccessible file or a
+    // replacement still needs the normal ownership and backup checks.
+    InstalledState CurrentState() {
+        var state=Load();
+        state.Links.RemoveAll(link=>{
+            if(link.Kind=="redirect")return false;
+            try { File.GetAttributes(link.Path); }
+            catch(FileNotFoundException) { return true; }
+            catch(IOException) {}
+            catch(UnauthorizedAccessException) {}
+            return false;
+        });
+        return state;
+    }
     internal SetupSnapshot Inspect(bool discoverDesktop = true) {
         SafePath(Root);
-        var s = new SetupSnapshot { Stamp = Fingerprint(StatePath), State = Load(),
+        var s = new SetupSnapshot { Stamp = Fingerprint(StatePath), State = CurrentState(),
             Login = LoginProbe(), Pending = Fingerprint(Pending) != null };
         foreach (var a in s.State.Links.Where(x => x.Kind == "redirect"))
             s.Options.Add(new EntryChoice {Kind=a.Kind,Path=a.Path,Selected=true,Original=a.After,Target=Exe});
@@ -265,8 +280,12 @@ internal sealed class Installer {
     void Finish(InstallJournal j, bool committed) {
         if (!committed) {
             if (j.Swap) {
-                // Restore the program before the links. Only move a verified new install.
-                if (Directory.Exists(Old(j)) || j.Previous.Version == null) {
+                // Verify both sides before changing either tree. A rollback
+                // interrupted before or after the move must also be repeatable.
+                bool moved=Directory.Exists(Old(j));
+                if (j.Previous.Version!=null)
+                    VerifyFiles(moved ? Old(j) : Current,j.Previous.Files,true);
+                if (moved || j.Previous.Version == null) {
                     if (Directory.Exists(Current)) {
                         VerifyFiles(Current,j.Next.Files,true);
                         Directory.Move(Current,Stage(j));
@@ -295,6 +314,8 @@ internal sealed class Installer {
             var state = Load();
             bool committed = state.Transaction == j.Id;
             if (!committed && state.Transaction != j.Previous.Transaction) throw new InvalidDataException();
+            if (committed && j.Swap && j.Next.Version!=null)
+                VerifyFiles(Current,j.Next.Files,true);
             Finish(j,committed);
         });
     }
@@ -314,9 +335,11 @@ internal sealed class Installer {
         WithLock(delegate {
             CleanupLeft = null;
             SafePath(Root);
-            Require(Fingerprint(Pending) == null && snapshot.Stamp == Fingerprint(StatePath),
-                "Settings changed. Refresh before applying.", "设置已变化，请刷新后再应用。");
-            var before = Load();
+            var before = CurrentState();
+            if (Fingerprint(Pending)!=null || snapshot.Stamp!=Fingerprint(StatePath) ||
+                !before.Links.Select(l=>l.Path).SequenceEqual(snapshot.State.Links.Select(l=>l.Path),CI))
+                throw new InstallProblem("Settings or shortcuts changed. Review the refreshed choices before saving.",
+                    "设置或快捷方式已变化，请核对刷新后的选项再保存。",true);
             var after = new InstalledState { Transaction=Guid.NewGuid().ToString("N") };
             var wanted = new List<EntryChoice>();
             if (!remove) {

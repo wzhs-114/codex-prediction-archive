@@ -111,8 +111,8 @@ const dockStyles=`
   .surface[data-dock] .sheet:not(.reader) .foot{justify-content:flex-start}
 `;
 
-function freeDockSlot(box,host,win){
-  const footer=box.querySelector('[data-composer-footer-responsive]')??box;
+function freeDockSlot(box,host,win,footer){
+  if(!footer)return null;
   const rect=box.getBoundingClientRect();
   const permissions=footer.querySelector('[data-composer-navigation-target="permissions"]');
   const model=footer.querySelector('[data-composer-navigation-target="reasoning"]');
@@ -231,8 +231,9 @@ export function createDock({concealed,doc,win,editor,host,root,surface,toggle,sh
   toolbarChanges.observe(doc.documentElement,{attributes:true,attributeFilter:['data-theme','data-accent','style','class']});
   const sizes=new win.ResizeObserver(schedule);
   const watched=new Set();
-  function watchToolbar(){
-    const next=new Set(box.querySelectorAll('[data-composer-footer-responsive], [data-composer-navigation-target], button, [role=button], [role=img], span'));
+  function watchToolbar(footer){
+    if(!footer&&!watched.size)return;
+    const next=new Set(footer?[footer,...footer.querySelectorAll('[data-composer-navigation-target], button, [role=button], [role=img], span')]:[]);
     for(const el of watched)if(!next.has(el)){sizes.unobserve(el);watched.delete(el)}
     for(const el of next)if(!watched.has(el)){sizes.observe(el);watched.add(el)}
   }
@@ -261,11 +262,13 @@ export function createDock({concealed,doc,win,editor,host,root,surface,toggle,sh
     const r=box.getBoundingClientRect(),view=win.visualViewport;
     const set=(k,v)=>{if(host.style.getPropertyValue(k)!==v)host.style.setProperty(k,v,'important')};
     if(!r.width||!r.height){join(null);set('display','none');return}
-    watchToolbar();
+    // Never register size observers on inline marks and pasted draft spans.
+    const footer=inline?box.querySelector('[data-composer-footer-responsive]'):null;
+    watchToolbar(footer);
     const left=view?.offsetLeft??0,top=view?.offsetTop??0;
     const right=Math.min(r.right,left+(view?.width??win.innerWidth)-3);
     const width=Math.max(0,right-Math.max(r.left,left+3));
-    const slot=prefs.entry==='inside'?freeDockSlot(box,host,win):null;
+    const slot=inline?freeDockSlot(box,host,win,footer):null;
     const mode=slot?'inside':prefs.entry==='inside'?'icon':prefs.entry;
     const fallback=mode!==prefs.entry;
     const reader=page==='current'||page==='detail';

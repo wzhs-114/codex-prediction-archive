@@ -62,13 +62,22 @@ internal sealed class SetupView {
         }
         Load();
     }
-    internal void Load() {
+    internal void Load(bool preserve=false) {
+        var prior=Snapshot;
         Snapshot=app.Inspect();
+        bool keep=preserve && prior!=null && !Snapshot.Pending && prior.State.Version==Snapshot.State.Version;
         editing=true;
-        Box("Desktop").IsChecked=Snapshot.Has("desktop");
-        Box("Login").IsChecked=Snapshot.Has("login");
-        Box("Tray").IsChecked=Snapshot.Has("tray");
-        Box("Redirect").IsChecked=Snapshot.Has("redirect");
+        // Panel and tray writes can race an open Setup window. Keep local
+        // edits only on unchanged choices and always require a new Save click.
+        foreach (var key in new[]{"Desktop","Login","Tray"}) {
+            string kind=key.ToLowerInvariant();
+            if (!keep || prior.Has(kind)!=Snapshot.Has(kind)) Box(key).IsChecked=Snapshot.Has(kind);
+        }
+        if (keep && prior.Options.Count==Snapshot.Options.Count &&
+            Snapshot.Options.Zip(prior.Options,(a,b)=>DesktopLinks.Same(a.Path,b.Path) &&
+                a.Original==b.Original && a.Target==b.Target).All(same=>same)) {
+            for(int i=0;i<prior.Options.Count;i++) Snapshot.Options[i].Selected=prior.Options[i].Selected;
+        } else Box("Redirect").IsChecked=Snapshot.Has("redirect");
         Box("Confirmed").IsChecked=false;
         editing=false;
         retry=false;
@@ -247,8 +256,14 @@ internal sealed class SetupView {
             } catch (Exception e) { problem=e; }
             Root.Dispatcher.BeginInvoke(new Action(delegate {
                 Busy=false; Root.IsEnabled=true;
+                var known=problem as InstallProblem;
                 try {
-                    if (problem==null || File.Exists(app.Pending) || remove) Load();
+                    if (known!=null && known.Reload) {
+                        Load(!remove);
+                        // A recovery or newer installation needs its own instructions.
+                        if (!Get<Border>("Options").IsEnabled) return;
+                    }
+                    else if (problem==null || File.Exists(app.Pending) || remove) Load();
                     else { retry=true; Snapshot.Login=app.LoginProbe(); Refresh(); }
                 } catch (Exception ex) {
                     B("Apply").IsEnabled=B("Remove").IsEnabled=false;
@@ -258,7 +273,6 @@ internal sealed class SetupView {
                     return;
                 }
                 if (problem!=null) {
-                    var known=problem as InstallProblem;
                     Status(known!=null ? T(known.Message,known.Chinese) :
                         T("Could not apply changes. Check the files and retry. ","操作未完成，请检查文件后重试。")+problem.Message,true);
                     return;
@@ -290,20 +304,31 @@ internal static class Setup {
             return snapshot.Has("login") ? 0 : 1;
         } catch { return 4; }
     }
+    internal static string StartupStatus(SetupSnapshot snapshot, bool available,
+        Func<bool> runningProbe, Func<bool> companionProbe) {
+        // Process inspection can be unavailable independently of the user's
+        // shortcuts. An unknown runtime must never look like a closed desktop.
+        bool running=false, companion=false, runtimeUnknown=false;
+        try {
+            running=runningProbe();
+            companion=running && companionProbe();
+        } catch (Exception) { runtimeUnknown=true; }
+        var login=snapshot.Login;
+        return new JavaScriptSerializer().Serialize(new {
+            available, installed=snapshot.State.Version!=null, pending=snapshot.Pending,
+            tray=snapshot.Has("tray"), startup=snapshot.Has("login"),
+            official=login.Official, other=login.Other, unknown=login.Unknown,
+            ownDisabled=login.OwnDisabled, trayDisabled=login.TrayDisabled,
+            running, companion, runtimeUnknown
+        });
+    }
     internal static int ApplyPanelStartup(Installer app, string command) {
         try {
             var snapshot=app.Inspect(false);
             bool available=!snapshot.Pending && app.Matches(snapshot.State);
             var login=snapshot.Login;
             if(command=="status") {
-                bool running=Launcher.IsCodexRunning();
-                Console.WriteLine(new JavaScriptSerializer().Serialize(new {
-                    available, installed=snapshot.State.Version!=null, pending=snapshot.Pending,
-                    tray=snapshot.Has("tray"), startup=snapshot.Has("login"),
-                    official=login.Official, other=login.Other, unknown=login.Unknown,
-                    ownDisabled=login.OwnDisabled, trayDisabled=login.TrayDisabled,
-                    running, companion=running && Launcher.CompanionRunning()
-                }));
+                Console.WriteLine(StartupStatus(snapshot,available,Launcher.IsCodexRunning,Launcher.CompanionRunning));
                 return 0;
             }
             if(!available) return 2;

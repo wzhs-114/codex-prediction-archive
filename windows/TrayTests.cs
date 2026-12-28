@@ -69,6 +69,12 @@ internal static class TrayTests {
                 Check(!menu.TrayLogin.Enabled && !menu.CodexLogin.Enabled && menu.Startup.Text.Contains("安装版本"),"build mismatch disables writes");
                 menu.ApplyState(null);
                 Check(!menu.TrayLogin.Enabled && menu.Startup.Text.Contains("刷新失败"),"status failure disables writes");
+                menu.ApplyState(new TrayState{installed=true,available=true,tray=true,runtimeUnknown=true});
+                Check(menu.TrayLogin.Enabled && menu.CodexLogin.Enabled && menu.TrayLogin.Checked &&
+                    menu.Runtime.Text.Contains("未知"),"process status failure does not disable sign-in controls");
+                menu.ApplyState(new TrayState{installed=true,available=true,running=true,runtimeUnknown=true});
+                Check(menu.Runtime.Text.Contains("运行中") && menu.Runtime.Text.Contains("未知"),
+                    "unavailable companion probe is distinct from a disconnected companion");
             }
             using(var menu=new TrayMenu(false,()=>state,command=>0,(text,kind)=>{})) {
                 menu.ApplyState(new TrayState{installed=true,available=true,tray=true,trayDisabled=true,startup=true,ownDisabled=true});

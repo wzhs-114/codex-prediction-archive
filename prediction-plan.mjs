@@ -1,5 +1,8 @@
+import { validId } from "./prediction-scope.mjs";
+
 function nonblank(value) {
-  return typeof value === "string" && value.trim().length > 0;
+  return typeof value === "string" && value.trim().length > 0 &&
+    !value.includes("\0") && value.isWellFormed();
 }
 
 function record(value) {
@@ -16,22 +19,29 @@ function field(object, key) {
   return descriptor.value;
 }
 
-export async function readNative(api, scope, { requireProducer = false } = {}) {
+// Both the native bridge and the session must reject display-only states.
+// Dropping the running/waiting flags before checking them grants an idle read.
+export function readableScope(scope) {
   try {
-    if (!record(scope) || field(scope, "enabled") !== true) return null;
+    if (!record(scope) || field(scope, "enabled") !== true ||
+        field(scope, "running") || field(scope, "waiting")) return null;
     const hostId = field(scope, "hostId");
     const threadId = field(scope, "threadId");
     const latestTurnId = field(scope, "latestTurnId");
     const accountId = field(scope, "accountId");
     const userId = field(scope, "userId");
-    if (hostId !== "local" || ![threadId, latestTurnId, accountId, userId].every(nonblank)) {
+    if (hostId !== "local" || ![threadId, latestTurnId, accountId, userId].every(validId)) {
       return null;
     }
+    return Object.freeze({ accountId, userId, hostId, threadId, latestTurnId, enabled:true });
+  } catch {
+    return null;
+  }
+}
 
-    const value = await api.readCachedUserMessagePrediction(
-      { hostId, threadId, latestTurnId },
-      { accountId, userId }
-    );
+export function sanitizePrediction(value, scope, requireProducer = false) {
+  try {
+    const { accountId, userId, hostId, threadId, latestTurnId } = scope;
     if (!record(value) || "kind" in value) return null;
     const text = field(value, "text");
     const sourceTurnId = field(value, "sourceTurnId");
@@ -47,11 +57,25 @@ export async function readNative(api, scope, { requireProducer = false } = {}) {
     for (const [key, expected] of Object.entries({ ...identity, sourceThreadId: threadId, hostKind: hostId })) {
       if (key in value && field(value, key) !== expected) return null;
     }
-    if (field(scope, "enabled") !== true) return null;
-    for (const [key, expected] of Object.entries(identity)) {
-      if (field(scope, key) !== expected) return null;
-    }
     return responseId === undefined ? { text, sourceTurnId } : { text, sourceTurnId, responseId };
+  } catch {
+    return null;
+  }
+}
+
+export async function readNative(api, scope, { requireProducer = false } = {}) {
+  const initial = readableScope(scope);
+  if (!initial) return null;
+  const { accountId, userId, hostId, threadId, latestTurnId } = initial;
+  try {
+    const value = await api.readCachedUserMessagePrediction(
+      { hostId, threadId, latestTurnId },
+      { accountId, userId }
+    );
+    const clean = sanitizePrediction(value, initial, requireProducer);
+    if (!clean) return null;
+    const current = readableScope(scope);
+    return current && Object.keys(initial).every(key => initial[key] === current[key]) ? clean : null;
   } catch {
     return null;
   }

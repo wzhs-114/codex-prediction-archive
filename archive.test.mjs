@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, unlinkSync, rmdirSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { openArchive } from './archive.mjs';
 import { createChannel } from './channel.mjs';
 import { serve } from './companion.mjs';
@@ -89,6 +90,79 @@ test('predictions received within a minute keep millisecond timestamps and separ
     assert.ok(latest.id>earlier.id);
     assert.deepEqual([latest.received,earlier.received],[start+59999,start+1001]);
     assert.deepEqual([latest.text,earlier.text],['second','first']);
+  }finally{db.close()}
+});
+
+function withStore(run){
+  const dir=mkdtempSync('./cpa-test-'),file=dir+'/test.sqlite';
+  let db,inspect,now=1;
+  try{
+    db=openArchive(file,()=>now);
+    inspect=new DatabaseSync(file);
+    run(db,inspect,ms=>{now+=ms});
+  }finally{
+    inspect?.close();
+    db?.close();
+    try{unlinkSync(file)}finally{rmdirSync(dir)}
+  }
+}
+
+test('reopening the same turn keeps its original and does not rewrite SQLite',()=>{
+  withStore((db,inspect,advance)=>{
+    db.execute(save());
+    const first=rows(db);
+    const version=()=>inspect.prepare('PRAGMA data_version').get().data_version;
+    const before=version();
+    advance(1000);
+    for(let i=0;i<5;i++)db.execute(save(scope,'replacement'));
+    assert.deepEqual(rows(db),first);
+    assert.equal(version(),before);
+    db.execute(save({...scope,latestTurnId:'new'}));
+    assert.equal(rows(db)[0].id,first[0].id+1);
+  });
+});
+
+test('invalid actions and malformed saves leave no new preferences on disk',()=>{
+  withStore((db,inspect)=>{
+    for(const job of [message('unknown'),message('days',2),message('enabled',1),
+        message('list',-1),save(scope,'bad\0text'),save(scope,'\uD800'),save({...scope,waiting:true})])
+      assert.throws(()=>db.execute(job));
+    assert.equal(inspect.prepare('SELECT count(*) AS n FROM preferences').get().n,0);
+  });
+});
+
+test('failed retention change rolls back the policy and the deletion together',()=>{
+  withStore((db,inspect,advance)=>{
+    db.execute(save());
+    advance(2*86400000);
+    inspect.exec(`CREATE TRIGGER blocked BEFORE DELETE ON predictions
+      BEGIN SELECT RAISE(ABORT, 'test interruption'); END;`);
+    assert.throws(()=>db.execute(message('days',1)),/test interruption/);
+    inspect.exec('DROP TRIGGER blocked');
+    assert.deepEqual(db.execute(message('settings')),{enabled:true,days:30});
+    assert.deepEqual(rows(db).map(r=>r.text),[original]);
+    db.execute(message('days',1));
+    assert.deepEqual(rows(db),[]);
+  });
+});
+
+test('an extension cannot revive expired rows, including when recording is off',()=>{
+  const day=86400000,other={...scope,userId:'other'};
+  let time=123;
+  const db=openArchive(':memory:',()=>time);
+  try{
+    db.execute(message('days',1));
+    db.execute(save());
+    db.execute(save(other));
+    db.execute(message('enabled',false));
+    time+=day;
+    assert.deepEqual(db.execute(message('days',90)),{enabled:false,days:90,expiredThrough:123});
+    db.execute(message('enabled',true));
+    assert.deepEqual(rows(db),[]);
+    assert.equal(rows(db,other).length,1);
+    time+=29*day;
+    db.sweep();
+    assert.deepEqual(rows(db,other),[]);
   }finally{db.close()}
 });
 

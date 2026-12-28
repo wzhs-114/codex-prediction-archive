@@ -106,6 +106,10 @@ test('same scope is idempotent while invalid scopes clear without reading', asyn
     { ...scopeA, latestTurnId: '  ' },
     { ...scopeA, hostId: 'remote' },
     { ...scopeA, enabled: false },
+    { ...scopeA, running: true },
+    { ...scopeA, waiting: true },
+    { ...scopeA, userId: 'user\0a' },
+    { ...scopeA, accountId: 'x'.repeat(1025) },
   ];
   for (const invalid of invalidScopes) {
     const result = await session.select(invalid);
@@ -131,6 +135,12 @@ test('rejects typed drafts, blank fields, wrong turns, and invalid containers', 
     { text: 'x', sourceTurnId: 'turn-2' },
     { text: 'x', sourceTurnId: '' },
     { text: 'x' },
+    { text: 'invalid\0text', sourceTurnId: 'turn-1' },
+    { text: '\uD800', sourceTurnId: 'turn-1' },
+    { text: 'x', sourceTurnId: 'turn-1', accountId: 'other' },
+    { text: 'x', sourceTurnId: 'turn-1', userId: 'other' },
+    { text: 'x', sourceTurnId: 'turn-1', sourceThreadId: 'other' },
+    { get text(){return 'x'}, sourceTurnId: 'turn-1' },
   ];
   let reads = 0;
   const session = createSession({
@@ -214,6 +224,29 @@ test('stale promises from an earlier scope or ABA activation cannot overwrite cu
   await secondA;
   await sleep(0);
   assert.deepEqual(session.get(), { text: 'new A', sourceTurnId: 'turn-1' });
+});
+
+test('stale select and refresh callers cannot receive a newer activation snapshot', async () => {
+  for (const key of ['accountId','userId','threadId','latestTurnId','ABA']) {
+    const gate = deferred();
+    const next = key === 'ABA' ? scopeA : {...scopeA,[key]:'next'};
+    let reads = 0;
+    const changes = [];
+    const session = createSession({
+      read: s => ++reads <= 2 ? gate.promise : {text:'current', sourceTurnId:s.latestTurnId},
+      change: value => changes.push(value),
+    });
+    const first = session.select(scopeA);
+    const extra = session.refresh();
+    if (key === 'ABA') await session.select(null);
+    const fresh = await session.select(next);
+    assert.equal(fresh.text, 'current');
+    gate.resolve({text:'old',sourceTurnId:scopeA.latestTurnId});
+    assert.deepEqual(await Promise.all([first,extra]), [null,null], key);
+    assert.deepEqual(session.get(), fresh);
+    assert.deepEqual(changes, [fresh]);
+    session.dispose();
+  }
 });
 
 test('refresh performs one additional awaitable read only while active', async () => {

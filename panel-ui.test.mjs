@@ -144,7 +144,7 @@ function renderer(now){
     channel.poll(jobs.map(job=>({ok:true,data:db.execute(job)})));
     await tick();
   };
-  const start=()=>attach(editor,source,{request:channel.request,copy:t=>copies.push(t)});
+  const start=()=>attach(editor,source,{request:channel.request,copy:t=>copies.push(t),now});
   return {signal,anchor,doc,get,click,meta,target,account,activity,list,native,draft,modules,node,
     req,source,editor,db,channel,copies,pump,start};
 }
@@ -756,6 +756,32 @@ for(const view of ['pinned','detail'])for(const expire of [false,true]){
     }finally{control.close();r.channel.close();r.db.close()}
   });
 }
+
+for(const view of ['detail','previous','pinned'])test('open '+view+' loses expired SQL without another click',async t=>{
+  const day=86400000;
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:day});
+  const r=renderer(),scope=r.source.scope();
+  r.db.execute({scope,action:'days',value:1});
+  r.db.execute({scope,action:'save',value:{text:'old',sourceTurnId:'r'}});
+  t.mock.timers.tick(day-1);
+  const finish=view==='detail'?null:runNext(r);
+  const control=r.start();
+  try{
+    await r.pump();r.click('toggle');
+    if(view==='detail'){r.click('history');await r.pump();r.click('record')}
+    if(view==='pinned'){
+      r.node.queryClient.getQueryData=()=>({text:'live',sourceTurnId:'next'});
+      r.modules.ppbW.b.set({...r.target,latestTurnId:'next'});
+      finish();await r.pump();
+    }
+    assert.equal(r.get('body').textContent,'old');
+    t.mock.timers.tick(1);await r.pump();
+    assert.equal(r.get('body').textContent,view==='pinned'?'live':'');
+    if(!r.get('copy').disabled)r.click('copy');
+    await tick();
+    assert.deepEqual(r.copies,view==='pinned'?['live']:[]);
+  }finally{control.close();r.db.close();r.channel.close()}
+});
 
 test('lost retention acknowledgement cannot leave deleted archive text copyable',async()=>{
   let time=0;

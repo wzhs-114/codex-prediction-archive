@@ -1,69 +1,9 @@
+import { readableScope, sanitizePrediction } from './prediction-plan.mjs';
+
 const FAILED = Symbol('failed read');
 
-const SCOPE_FIELDS = ['accountId', 'userId', 'hostId', 'threadId', 'latestTurnId'];
-
-function nonblankString(value) {
-  return typeof value === 'string' && value.trim().length > 0;
-}
-
-function normalizeScope(scope) {
-  if (scope === null || typeof scope !== 'object' || Array.isArray(scope)) {
-    return null;
-  }
-
-  let accountId;
-  let userId;
-  let hostId;
-  let threadId;
-  let latestTurnId;
-  let enabled;
-
-  try {
-    accountId = scope.accountId;
-    userId = scope.userId;
-    hostId = scope.hostId;
-    threadId = scope.threadId;
-    latestTurnId = scope.latestTurnId;
-    enabled = scope.enabled;
-  } catch {
-    return null;
-  }
-
-  if (enabled !== true || hostId !== 'local') return null;
-  if (
-    !nonblankString(accountId) ||
-    !nonblankString(userId) ||
-    !nonblankString(threadId) ||
-    !nonblankString(latestTurnId)
-  ) {
-    return null;
-  }
-
-  return Object.freeze({
-    accountId,
-    userId,
-    hostId,
-    threadId,
-    latestTurnId,
-    enabled: true,
-  });
-}
-
-function cloneScope(scope) {
-  return {
-    accountId: scope.accountId,
-    userId: scope.userId,
-    hostId: scope.hostId,
-    threadId: scope.threadId,
-    latestTurnId: scope.latestTurnId,
-    enabled: true,
-  };
-}
-
 function sameScope(left, right) {
-  return SCOPE_FIELDS.every((field) => left[field] === right[field]) &&
-    left.hostId === right.hostId &&
-    left.enabled === right.enabled;
+  return Object.keys(left).every(field => left[field] === right[field]);
 }
 
 function normalizeDelays(delays) {
@@ -75,37 +15,6 @@ function normalizeDelays(delays) {
     }
   }
   return result;
-}
-
-function sanitizePrediction(value, latestTurnId) {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-    return null;
-  }
-
-  let text;
-  let sourceTurnId;
-  let responseId;
-
-  try {
-    // A kind-bearing entry is a draft/user entry, not a native prediction.
-    if ('kind' in value) return null;
-
-    text = value.text;
-    sourceTurnId = value.sourceTurnId;
-    responseId = value.responseId;
-  } catch {
-    return null;
-  }
-
-  if (!nonblankString(text)) return null;
-  if (!nonblankString(sourceTurnId)) return null;
-  if (sourceTurnId !== latestTurnId) return null;
-
-  const snapshot = { text, sourceTurnId };
-  if (nonblankString(responseId)) {
-    snapshot.responseId = responseId;
-  }
-  return snapshot;
 }
 
 function copySnapshot(snapshot) {
@@ -207,13 +116,14 @@ export function createSession(options) {
     // Every read belongs to one activation. A scope switch, disable, invalid
     // selection, ABA return, or disposal makes this context permanently stale.
     if (context !== current || disposed) {
-      return getSnapshot();
+      // A promise from an old activation must not receive its successor's text.
+      return null;
     }
 
     // The first valid result for a turn is the original suggestion. Later
     // results, including valid-looking stale ones, cannot replace it.
     if (context.suggestion === null && outcome !== FAILED) {
-      const clean = sanitizePrediction(outcome, context.scope.latestTurnId);
+      const clean = sanitizePrediction(outcome, context.scope);
       if (clean !== null) {
         context.suggestion = Object.freeze(clean);
         cancelRetry(context);
@@ -230,14 +140,14 @@ export function createSession(options) {
 
   function beginRead(context, isAuto) {
     if (context !== current || disposed) {
-      return Promise.resolve(getSnapshot());
+      return Promise.resolve(null);
     }
 
     if (isAuto) {
       context.autoPending += 1;
     }
 
-    const readScope = cloneScope(context.scope);
+    const readScope = { ...context.scope };
     const revision = readRevision();
     let pending;
     try {
@@ -255,7 +165,7 @@ export function createSession(options) {
   function select(scope) {
     if (disposed) return Promise.resolve(null);
 
-    const nextScope = normalizeScope(scope);
+    const nextScope = readableScope(scope);
     if (nextScope !== null && current !== null && sameScope(current.scope, nextScope)) {
       return Promise.resolve(getSnapshot());
     }

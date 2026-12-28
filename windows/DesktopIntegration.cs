@@ -12,6 +12,11 @@ internal static class DesktopLinks {
     internal const string AppId = Launcher.Family + "!App";
     internal const string Name = "Codex Predictions.lnk";
     internal const string TrayName = "Codex Predictions Tray.lnk";
+    internal const string LauncherFile = "Codex Predictions.exe";
+    internal static string InstallRoot {
+        get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                                  "Programs", "Codex Prediction Archive"); }
+    }
     [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
     internal class ShellLink {}
     [ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -124,9 +129,26 @@ internal sealed class SignInStatus {
         return data != null && data.Length > 0 && (data[0] == 3 || data[0] == 7);
     }
     internal static bool Related(string s) {
-        foreach (string hint in new[] { DesktopLinks.AppId, "ChatGPT.exe", "Codex.exe", "Codex Predictions.exe", "Codex Launcher.exe" })
+        foreach (string hint in new[] { DesktopLinks.AppId, "ChatGPT.exe", "Codex.exe", DesktopLinks.LauncherFile, "Codex Launcher.exe" })
             if (s.IndexOf(hint, StringComparison.OrdinalIgnoreCase) >= 0) return true;
         return false;
+    }
+    internal void CheckFolder(string dir, bool personal, string installedLauncher, Func<string,bool> disabled) {
+        if (!Directory.Exists(dir)) return;
+        foreach (string file in Directory.GetFiles(dir, "*.lnk")) {
+            string name = Path.GetFileName(file);
+            try {
+                if (disabled(name)) continue;
+                bool simple;
+                string args;
+                string target = DesktopLinks.Read(file, out args, out simple);
+                // A foreign login shortcut can use either of our filenames.
+                // Only exclude the exact personal launcher and its login mode.
+                if (personal && DesktopLinks.Same(name,DesktopLinks.Name) &&
+                    DesktopLinks.Same(target,installedLauncher) && args=="--login") continue;
+                if (Related(target) || Related(args)) Other = true;
+            } catch { Unknown = true; }
+        }
     }
     internal static SignInStatus Check(string startup) {
         var result = new SignInStatus();
@@ -136,20 +158,9 @@ internal sealed class SignInStatus {
             result.Unknown = state < 0 || state > 4;
             result.OwnDisabled = Disabled("StartupFolder", DesktopLinks.Name);
             result.TrayDisabled = Disabled("StartupFolder", DesktopLinks.TrayName);
+            string installed=Path.Combine(DesktopLinks.InstallRoot,"Current",DesktopLinks.LauncherFile);
             foreach (string dir in new[] { startup, Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup) }) {
-                if (!Directory.Exists(dir)) continue;
-                foreach (string file in Directory.GetFiles(dir, "*.lnk")) {
-                    string name = Path.GetFileName(file);
-                    if (DesktopLinks.Same(dir, startup) &&
-                        (DesktopLinks.Same(name, DesktopLinks.Name) || DesktopLinks.Same(name, DesktopLinks.TrayName))) continue;
-                    try {
-                        if (Disabled("StartupFolder", name)) continue;
-                        bool simple;
-                        string args;
-                        string target = DesktopLinks.Read(file, out args, out simple);
-                        if (Related(target) || Related(args)) result.Other = true;
-                    } catch { result.Unknown = true; }
-                }
+                result.CheckFolder(dir,DesktopLinks.Same(dir,startup),installed,name=>Disabled("StartupFolder",name));
             }
             foreach (var hive in new[] {Registry.CurrentUser, Registry.LocalMachine}) {
                 using (var key = hive.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")) {

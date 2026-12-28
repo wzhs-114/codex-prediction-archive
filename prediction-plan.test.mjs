@@ -32,10 +32,11 @@ test("invalid or disabled scopes never reach the bridge", async () => {
   let reads = 0;
   const api = { readCachedUserMessagePrediction() { reads++; return prediction; } };
   const invalid = [null, undefined, {}, Object.create(scope), { ...scope, hostId: "remote" },
+    { ...scope, running: true }, { ...scope, waiting: true },
     { ...scope, hostId: " local " }, { ...scope, hostId: "LOCAL" }];
   for (const enabled of [false, 1, "true", null, undefined]) invalid.push({ ...scope, enabled });
   for (const key of Object.keys({ ...target, ...principal })) {
-    for (const bad of ["", " \t\n", null, undefined, 1, {}, ["turn"]]) {
+    for (const bad of ["", " \t\n", "x\0y", "\uD800", "x".repeat(1025), null, undefined, 1, {}, ["turn"]]) {
       invalid.push({ ...scope, [key]: bad });
     }
   }
@@ -48,6 +49,7 @@ test("rejects other turns, foreign identities, typed previews and malformed data
     null, undefined, false, "suggestion", {}, Object.assign([], prediction),
     Object.create(prediction), { response: prediction }, { suggestion: "x", sourceTurnId: "turn" },
     { text: "x" }, { ...prediction, sourceTurnId: "turn " },
+    { ...prediction, text: "\uD800" }, { ...prediction, text: "abc\0def" },
     { ...prediction, get text() { return "x"; } },
     ...["inline-prompt", "receiver-followup", "persistent-preview", "unknown", null, undefined]
       .map(kind => ({ ...prediction, kind })),
@@ -73,12 +75,12 @@ test("missing, throwing and rejecting APIs fail closed without fallback", async 
 });
 
 test("rejects a late result if any scope field changes during the read", async () => {
-  for (const key of Object.keys(scope)) {
+  for (const key of [...Object.keys(scope), "running", "waiting"]) {
     const current = { ...scope };
     let finish;
     const pending = new Promise(resolve => { finish = resolve; });
     const result = readNative(cached(pending), current);
-    current[key] = key === "enabled" ? false : "other";
+    current[key] = key === "enabled" ? false : ["running","waiting"].includes(key) ? true : "other";
     finish(prediction);
     assert.equal(await result, null);
   }

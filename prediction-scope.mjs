@@ -8,8 +8,10 @@ function isRecord(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isNonblankString(value) {
-  return typeof value === 'string' && value.trim().length > 0;
+// Match the standalone archive's identifier limits before reading any cache.
+export function validId(value) {
+  return typeof value === 'string' && value.length <= 1024 && value.trim().length > 0 &&
+    !value.includes('\0') && value.isWellFormed();
 }
 
 function hasExactKeys(value, keys) {
@@ -27,10 +29,10 @@ function isValidScope(scope) {
     hasExactKeys(scope, SCOPE_KEYS) &&
     scope.enabled === true &&
     scope.hostId === 'local' &&
-    isNonblankString(scope.accountId) &&
-    isNonblankString(scope.userId) &&
-    isNonblankString(scope.threadId) &&
-    isNonblankString(scope.latestTurnId)
+    validId(scope.accountId) &&
+    validId(scope.userId) &&
+    validId(scope.threadId) &&
+    validId(scope.latestTurnId)
   );
 }
 
@@ -38,14 +40,14 @@ function isValidScope(scope) {
 export function resolveRunning(input, previous) {
   if (!input || input.busy !== true || input.enabled !== true || input.connected !== true ||
       input.automation !== false || input.hostId !== 'local' ||
-      ![input.accountId,input.userId,input.threadId,input.turnId].every(isNonblankString)) return null;
+      ![input.accountId,input.userId,input.threadId,input.turnId].every(validId)) return null;
   const finished = row => row?.status === 'completed' || row?.status === 'interrupted';
   // Activity can change just before the new row is appended.
   const prior = finished(input) ? input : previous;
   return {
     enabled:true, running:true, accountId:input.accountId, userId:input.userId,
     hostId:input.hostId, threadId:input.threadId, latestTurnId:input.turnId,
-    previousTurnId:finished(prior) && !prior.automation && isNonblankString(prior.turnId)
+    previousTurnId:finished(prior) && !prior.automation && validId(prior.turnId)
       ? prior.turnId : null
   };
 }
@@ -71,10 +73,10 @@ function resolveFinished(input, waiting, previousId) {
       input.busy !== false ||
       (input.status !== 'completed' && input.status !== 'interrupted') ||
       input.hostId !== 'local' ||
-      !isNonblankString(input.accountId) ||
-      !isNonblankString(input.userId) ||
-      !isNonblankString(input.threadId) ||
-      !isNonblankString(input.turnId) ||
+      !validId(input.accountId) ||
+      !validId(input.userId) ||
+      !validId(input.threadId) ||
+      !validId(input.turnId) ||
       !isSuppressionValue(input.suppressedTurnId)
     ) {
       return null;
@@ -89,7 +91,7 @@ function resolveFinished(input, waiting, previousId) {
         input.target.hostId !== input.hostId ||
         input.target.threadId !== input.threadId ||
         (input.target.latestTurnId !== input.turnId &&
-          !(waiting && isNonblankString(previousId) && input.target.latestTurnId === previousId))
+          !(waiting && validId(previousId) && input.target.latestTurnId === previousId))
       ) {
         return null;
       }

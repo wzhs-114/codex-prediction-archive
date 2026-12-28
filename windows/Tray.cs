@@ -11,7 +11,7 @@ using System.Windows.Forms;
 #pragma warning disable 0649
 internal sealed class TrayState {
     public bool available, installed, pending, tray, startup, official, other, unknown;
-    public bool running, companion, ownDisabled, trayDisabled;
+    public bool running, companion, runtimeUnknown, ownDisabled, trayDisabled;
 }
 
 // No polling timer or desktop connection. Check on startup and when the menu opens.
@@ -65,7 +65,10 @@ internal sealed class TrayMenu : ContextMenuStrip {
         TrayLogin.Checked=s.tray;
         CodexLogin.Checked=s.startup;
         TrayLogin.Enabled=CodexLogin.Enabled=s.available;
-        Runtime.Text=s.companion ? T("Prediction companion running","预测伴随程序运行中")
+        Runtime.Text=s.runtimeUnknown ? (s.running
+                ? T("Codex running · companion status unknown","Codex 运行中 · 伴随程序状态未知")
+                : T("Codex status unknown","Codex 状态未知"))
+            : s.companion ? T("Prediction companion running","预测伴随程序运行中")
             : s.running ? T("No companion detected · restart Codex to connect","未检测到伴随程序 · 需重启 Codex 接入")
             : T("Codex is closed · ready to launch","Codex 未启动 · 可从这里打开");
         string info=s.pending ? T("Recover in Setup","请在启动设置中恢复")

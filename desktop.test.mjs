@@ -89,6 +89,24 @@ test('late events and stale clipboard requests are discarded across scope switch
  }finally{control.close()}
 });
 
+test('a late history page cannot take permission from the visible page',async()=>{
+  const scope={enabled:true,accountId:'a',userId:'u',hostId:'local',threadId:'t',latestTurnId:'r'};
+  let ui;
+  const pending=[],copies=[];
+  const control=attach({closest:()=>null},{scope:()=>scope,subscribe:()=>()=>{},read:()=>null},{
+    copy:t=>copies.push(t),request:()=>new Promise(done=>pending.push(done)),
+    mount:options=>{ui=options;return {destroy(){}}}
+  });
+  try{
+    const first=ui.archive('list',11),second=ui.archive('list',0);
+    pending[1]({rows:[{text:'visible'}]});await second;
+    pending[0]({rows:[{text:'stale'}]});await assert.rejects(first,/Inactive/);
+    await ui.copy('visible','history');
+    await assert.rejects(ui.copy('stale','history'),/Inactive/);
+    assert.deepEqual(copies,['visible']);
+  }finally{control.close()}
+});
+
 test('a visible panel notices a host-only result after 15 s; a renderer event can still win',async t=>{
   t.mock.timers.enable({apis:['setTimeout']});
   const tick=async ms=>{t.mock.timers.tick(ms);await new Promise(setImmediate)};

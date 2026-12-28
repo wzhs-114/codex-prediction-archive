@@ -179,13 +179,32 @@ function insertAtCaret(editor,text,send){
 }
 
 export function attach(editor,source,{
-  mount=mountPanel,copy=text=>navigator.clipboard.writeText(text),request,trust={}
+  mount=mountPanel,copy=text=>navigator.clipboard.writeText(text),request,trust={},now=Date.now
 }={}){
   let live=true,panel=null,stamp=0,current=null,detach,last,epoch=0;
   const arrivals=arrivalTracker();
   let recording=true,clearRevision=0;
   let records=[],previous=null,historyRevision=0,expiredThrough=-Infinity;
-  const unexpired=row=>expiredThrough===-Infinity||row.received>expiredThrough;
+  let listRevision=0,expiryTimer,retention=Infinity;
+  const unexpired=row=>retention===Infinity&&expiredThrough===-Infinity||
+    row.received>Math.max(expiredThrough,now()-retention);
+  function setRetention(days){
+    if([1,7,30,90].includes(days))retention=days*86400000;
+  }
+  function trackExpiry(){
+    clearTimeout(expiryTimer);
+    const rows=[...records,previous,panel?.pinned?.()].filter(row=>row&&Number.isFinite(row.received));
+    if(!live||!rows.length||!Number.isFinite(retention))return;
+    const oldest=Math.min(...rows.map(row=>row.received));
+    const delay=oldest+retention-now();
+    // Bound long waits to the browser's timer range. Actions also check
+    // the deadline synchronously after suspension or a clock change.
+    expiryTimer=setTimeout(()=>{
+      const cutoff=now()-retention;
+      if(oldest<=cutoff)revokeHistory(cutoff);
+      else trackExpiry();
+    },Math.max(0,Math.min(delay,2147483647)));
+  }
   function revokeHistory(cutoff){
     const partial=Number.isFinite(cutoff);
     if(partial)expiredThrough=Math.max(expiredThrough,cutoff);
@@ -194,11 +213,15 @@ export function attach(editor,source,{
     records=records.filter(keep);
     if(previous?.archived&&!keep(previous))previous=null;
     panel?.revokeHistory?.(keep);
+    trackExpiry();
   }
   const clear=(keepPanel=false)=>{
     stamp++;current=null;session.select(null);
     previous=null;
-    if(!keepPanel){panel?.destroy();panel=null;records=[];recording=true;expiredThrough=-Infinity}
+    if(!keepPanel){
+      clearTimeout(expiryTimer);retention=Infinity;
+      panel?.destroy();panel=null;records=[];recording=true;expiredThrough=-Infinity;
+    }
   };
   const retained=next=>next?.waiting&&sameThread(current,next)&&!current.running&&!current.waiting&&
     current.latestTurnId===next.latestTurnId&&!!session.get();
@@ -260,8 +283,9 @@ export function attach(editor,source,{
     previous=prior??restored;
     function authorizeText(text,kind){
       if(!valid()||!text)throw Error('Inactive');
-      const allowed=kind==='history'?records.some(row=>row.text===text):kind==='pinned'
-        ?panel?.pinned?.()?.text===text:(previous??session.get())?.text===text;
+      const activeRow=kind==='pinned'?panel?.pinned?.():previous??session.get();
+      const allowed=kind==='history'?records.some(row=>row.text===text&&unexpired(row)):
+        activeRow?.text===text&&(!activeRow.archived||unexpired(activeRow));
       if(!allowed)throw Error('Inactive');
     }
     const options={editor,waiting:!!next.waiting,anchor:composerAnchor(editor),widthAnchor:editor.closest('[class*="ComposerLayoutRoot-"]'),
@@ -272,9 +296,10 @@ export function attach(editor,source,{
         if(action==='clear')clearRevision++;
         if(action==='clear'||(action==='enabled'&&!value))revokeHistory();
         const generation=epoch,revision=historyRevision;
+        const listing=action==='list'?++listRevision:null;
         const sameOwner=()=>live&&generation===epoch&&sameThread(next,source.scope());
         // Settings outlive a turn, never an editor or identity boundary.
-        const authorizedReply=()=>revision===historyRevision&&(action==='list'?valid():sameOwner());
+        const authorizedReply=()=>revision===historyRevision&&(action==='list'?listing===listRevision&&valid():sameOwner());
         let data;
         try{
           data=await request(next,authorizedReply,action,value);
@@ -286,9 +311,14 @@ export function attach(editor,source,{
         if(!authorizedReply())throw Error('Inactive');
         if(action==='settings'||action==='enabled')recording=data.enabled;
         if(action==='settings'&&!data.enabled)revokeHistory();
-        if(action==='days')revokeHistory(data.enabled?data.expiredThrough:undefined);
+        if(action==='days'){
+          setRetention(data.days);
+          revokeHistory(data.enabled?data.expiredThrough:undefined);
+        }
         if(action==='list'){
+          setRetention(data.days);
           records=data.rows.filter(unexpired);
+          trackExpiry();
           return {...data,rows:records};
         }
         return data;
@@ -328,9 +358,12 @@ export function attach(editor,source,{
       const revision=historyRevision;
       const readable=()=>valid()&&revision===historyRevision;
       request(next,readable,'previous').then(row=>{
-        if(row?.text&&readable()&&unexpired(row)){
+        if(!row?.text||!readable())return;
+        setRetention(row.days);
+        if(unexpired(row)){
           previous={text:row.text,received:row.received,sourceTurnId:next.previousTurnId,archived:true};
           panel.update(previous);
+          trackExpiry();
         }
       }).catch(()=>{if(readable())panel?.archiveError?.()});
     }

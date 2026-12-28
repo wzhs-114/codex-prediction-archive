@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveScope, matchesUpdate } from './prediction-scope.mjs';
+import { resolveScope, resolveRunning, resolveWaiting, matchesUpdate } from './prediction-scope.mjs';
 
 function baseInput() {
   return {
@@ -136,6 +136,19 @@ test('resolveScope gates invalid flags, status, host, IDs, and malformed inputs'
 
   for (const malformed of [null, undefined, true, 'scope', 12, []]) {
     assert.equal(resolveScope(malformed), null);
+  }
+});
+
+test('idle, waiting and running identities all meet archive ID requirements', () => {
+  for (const field of ['accountId','userId','threadId','turnId']) {
+    for (const bad of ['user\0id','\uDFFF','x'.repeat(1025)]) {
+      const input = {...baseInput(),[field]:bad};
+      if (field === 'threadId') input.target.threadId = bad;
+      if (field === 'turnId') input.target.latestTurnId = bad;
+      assert.equal(resolveScope(input), null);
+      assert.equal(resolveWaiting(input), null);
+      assert.equal(resolveRunning({...input,busy:true}), null);
+    }
   }
 });
 

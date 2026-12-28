@@ -71,6 +71,111 @@ internal static class SetupTests {
         Test(SignInStatus.StoreEnabled(2) && SignInStatus.StoreEnabled(4) && !SignInStatus.StoreEnabled(1),"official startup state hints");
         Test(SignInStatus.Related(@"C:\Demo\Codex.exe") && !SignInStatus.Related("editor.exe"),"competing launcher hint");
     }
+    static void DeletedLinks(string temp) {
+        var status=new SignInStatus();
+        var app=Fixture(temp,"0.5.1",status);
+        string tray=Path.Combine(app.Startup,DesktopLinks.TrayName);
+        string login=Path.Combine(app.Startup,DesktopLinks.Name);
+        string desktop=Path.Combine(app.Desktop,DesktopLinks.Name);
+        app.Apply(app.Inspect(),true,true,true,false,false);
+        var stale=app.Inspect(false);
+        File.Delete(login);
+        Test(!app.Inspect(false).Has("login") && app.Inspect(false).Has("tray"),
+            "deleted sign-in shortcut is off, the independent tray stays on");
+        Fails(()=>app.Apply(stale,true,true,true,false,false),"stale save cannot resurrect a deleted shortcut");
+        Test(!File.Exists(login),"stale save makes no changes");
+        app.Apply(app.Inspect(false),true,true,true,false,false);
+        Test(File.Exists(login),"an explicit sign-in request can restore the omitted link");
+        File.Delete(tray);
+        File.Delete(desktop);
+        var newer=Fixture(temp,"0.5.2",status);
+        var next=newer.Inspect();
+        Test(!next.Has("tray") && !next.Has("desktop") && next.Has("login"),
+            "upgrade only carries forward live generated links");
+        newer.Checkpoint=point=>{if(point=="commit")throw new IOException("interrupted");};
+        Fails(()=>newer.Apply(next,false,false,false,false,false),"interrupted upgrade with missing links");
+        Test(!File.Exists(tray) && !File.Exists(desktop) && File.Exists(login),
+            "rollback never recreates deleted generated links");
+        newer.Checkpoint=delegate{};
+        newer.Apply(next,false,true,false,false,false);
+        Test(newer.Inspect().State.Links.Count==1 && !File.Exists(desktop) && !File.Exists(tray),
+            "deleted links no longer block a safe upgrade");
+        File.WriteAllText(login,"someone else's file");
+        Fails(()=>newer.Apply(newer.Inspect(),false,false,false,true,false),
+            "replaced sign-in link remains protected on removal");
+        Test(File.ReadAllText(login)=="someone else's file","foreign sign-in shortcut untouched");
+        File.Delete(login);
+        newer.Apply(newer.Inspect(),false,false,false,true,false);
+        Test(!Directory.Exists(newer.Current),"absent generated links do not prevent uninstall");
+        var redirect=Path.Combine(app.Desktop,"Codex.lnk");
+        DesktopLinks.Create(redirect,app.Official,"");
+        var opts=app.Inspect();
+        opts.Options.Single().Selected=true;
+        app.Apply(opts,false,false,false,false);
+        File.Delete(redirect);
+        Fails(()=>app.Apply(app.Inspect(),false,false,true,false),
+            "a deleted redirected original is not a generated link");
+        Test(!File.Exists(redirect) && app.Inspect().Has("redirect"),"preserve the redirected link backup for review");
+    }
+    static void StartupCollisions(string temp) {
+        var app=Fixture(temp,"0.5.2",new SignInStatus());
+        app.Apply(app.Inspect(),false,true,true,false,false);
+        Func<bool,bool,SignInStatus> scan=(personal,disabled)=>{
+            var state=new SignInStatus();
+            state.CheckFolder(app.Startup,personal,app.Exe,name=>disabled);
+            return state;
+        };
+        Test(!scan(true,false).Conflict && !scan(true,false).Unknown,"managed startup pair does not conflict with itself");
+        Test(scan(false,false).Other,"a duplicate in shared Startup is not ours");
+        foreach (string name in new[]{DesktopLinks.Name,DesktopLinks.TrayName}) {
+            string file=Path.Combine(app.Startup,name);
+            File.Delete(file);
+            DesktopLinks.Create(file,app.Official,"");
+            Test(scan(true,false).Other,"an official launcher using our shortcut name is still a conflict");
+            Test(!scan(true,true).Conflict,"disabled duplicate is ignored");
+            File.Delete(file);
+        }
+        DesktopLinks.Create(Path.Combine(app.Startup,DesktopLinks.Name),app.Exe,"");
+        Test(scan(true,false).Other,"a different launch mode cannot impersonate our managed login");
+    }
+    static void RecoveryIntegrity(string temp) {
+        var app=Fixture(temp,"0.5.1",new SignInStatus());
+        app.Apply(app.Inspect(),true,false,false,false);
+        var previous=app.Inspect().State;
+        string id=Guid.NewGuid().ToString("N");
+        var journal=new InstallJournal { Id=id, Previous=previous, Swap=true, Next=new InstalledState {Transaction=id} };
+        string old=Path.Combine(app.Root,"old-"+id);
+        File.WriteAllText(app.Pending,new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(journal));
+        Directory.Move(app.Current,old);
+        string payload=Path.Combine(old,Installer.LauncherFile);
+        string original=File.ReadAllText(payload);
+        File.WriteAllText(payload,"changed during interruption");
+        Fails(()=>app.Recover(),"recovery refuses changed rollback files");
+        Test(!Directory.Exists(app.Current) && Directory.Exists(old) && File.Exists(app.Pending),
+            "recovery keeps the journal and the suspect tree for review");
+        File.WriteAllText(payload,original);
+        app.Recover();
+        Test(File.ReadAllText(app.Exe)==original && !File.Exists(app.Pending),"recovery can resume once verified");
+
+        // Simulate interruption just after committing an upgrade, before
+        // deleting the previous program directory.
+        var newer=Fixture(temp,"0.5.2",new SignInStatus());
+        journal.Next=new InstalledState {Transaction=id,Version=newer.VersionText,Files=newer.Expected,Links=previous.Links};
+        var serializer=new System.Web.Script.Serialization.JavaScriptSerializer();
+        File.WriteAllText(app.Pending,serializer.Serialize(journal));
+        Directory.Move(app.Current,old);
+        Directory.Move(newer.Source,app.Current);
+        File.WriteAllText(app.StatePath,serializer.Serialize(journal.Next));
+        string current=File.ReadAllText(app.Exe);
+        File.AppendAllText(app.Exe,"bad");
+        Fails(()=>app.Recover(),"corrupt committed payload cannot discard the rollback copy");
+        Test(Directory.Exists(old) && File.Exists(app.Pending) && File.ReadAllText(payload)==original,
+            "verified backup retained while the committed installation needs review");
+        File.WriteAllText(app.Exe,current);
+        app.Recover();
+        Test(!Directory.Exists(old) && !File.Exists(app.Pending) && File.ReadAllText(app.Exe)==current,
+            "verified committed payload permits cleanup");
+    }
     internal static void Exercise(string temp) {
         var login=new SignInStatus();
         var a=Fixture(temp,"0.4.0",login);
@@ -221,6 +326,9 @@ internal static class SetupTests {
                 Test(!Launcher.StoreIdentity(bad),"reject unrelated package");
             Releases();
             Exercise(dir);
+            RecoveryIntegrity(Path.Combine(dir,"recovery"));
+            DeletedLinks(Path.Combine(dir,"deleted"));
+            StartupCollisions(Path.Combine(dir,"startup-collisions"));
             Console.WriteLine("Windows setup checks: "+count);
         } catch (Exception e) { Console.Error.WriteLine(e); Environment.ExitCode=1; }
     }
