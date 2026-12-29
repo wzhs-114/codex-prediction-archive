@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {panelScript} from '../tools/panel-script.mjs';
 import {workflows} from './workflows.mjs';
+import {checkPanePosition} from './pane-position.mjs';
 mkdirSync('.work',{recursive:true});
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,chromiumSandbox:true,
   args:['--disable-background-networking','--host-resolver-rules=MAP * ~NOTFOUND']});
@@ -31,6 +32,7 @@ try{
   await page.goto('https://fixture.invalid/');
   await page.addScriptTag({type:'module',content:(await panelScript())+'\nwindow.mount=mountPanel;'});
   await page.waitForFunction(()=>window.mount);
+  await checkPanePosition(page);
   const act=k=>page.locator('[data-action="'+k+'"]');
   const click=k=>act(k).click();
   const settle=()=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))));

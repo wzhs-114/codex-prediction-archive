@@ -1111,6 +1111,14 @@ export function mountPanel(options) {
   localeObserver?.observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
   observer?.observe(anchor);
   if(widthAnchor&&widthAnchor!==anchor)observer?.observe(widthAnchor);
+  // A side pane can move the centered composer while both of our anchors
+  // stay at max width. Watch its containing layout, never chat or draft nodes.
+  if(dock&&observer){
+    for(let parent=(widthAnchor??anchor).parentElement;parent&&parent!==doc.body;parent=parent.parentElement){
+      if(parent!==anchor)observer.observe(parent);
+      if(parent.tagName==='MAIN')break;
+    }
+  }
   if(dock)dock.mount();else doc.body.append(host);
   render();
 
