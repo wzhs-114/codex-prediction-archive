@@ -86,6 +86,8 @@ The launcher stores the first saved prediction per turn, its timestamp, settings
 
 Independent project, unaffiliated with OpenAI. The source is licensed under the [MIT License](LICENSE). For releases through v0.5.0, see the license bundled with each release. Bundled Node.js notices are in `app/NODE-LICENSE.txt`.
 
+Community link · [LINUX DO](https://linux.do/)
+
 ---
 
 ## 简体中文
@@ -175,3 +177,5 @@ Windows 完整版包含以下三个程序。v0.4.0 之前的版本仅支持便�
 [测试与手动连接](docs/development.md#简体中文) · [构建 Windows 版](windows/BUILD.md) · [使用模拟文本反馈问题](https://github.com/wzhs-114/codex-prediction-archive/issues)
 
 本项目独立开发，与 OpenAI 无隶属关系。当前源码采用 [MIT 许可证](LICENSE)。v0.5.0 及更早版本的许可见各自发布包。内置 Node.js 的许可及声明见 `app/NODE-LICENSE.txt`。
+
+友情链接 · [LINUX DO](https://linux.do/)
