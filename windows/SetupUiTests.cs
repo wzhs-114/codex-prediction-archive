@@ -55,6 +55,9 @@ internal static class SetupUiTests {
         string version=(string)type.GetField("VersionText",instance).GetValue(engine);
         Installer.VerifyFiles(folder,hashes,true);
         Assert(hashes.Count==Installer.Files.Length,"all packaged files match embedded manifest v"+version);
+        Assert(File.ReadLines(Path.Combine(folder,"START.md")).FirstOrDefault()==
+            "# Codex Predictions · v"+version+" · Windows x64",
+            "quick start matches installer version v"+version);
         var view=asm.GetType("SetupView",true);
         object setup=Activator.CreateInstance(view,instance,null,new object[]{engine,true},null);
         Render((FrameworkElement)view.GetField("Root",instance).GetValue(setup),"setup-local",680,730);

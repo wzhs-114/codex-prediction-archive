@@ -33,7 +33,7 @@ Click the copy icon for the whole prediction, or drag to select a phrase and pre
 
 Only choose a send option if you want a click to start a real turn. Review the full prediction first. Selecting text affects copying only. If delivery is uncertain, check the conversation before trying again.
 
-In development builds, **Use draft** returns you to text already inserted. **Re-enable** only resets the button after an uncertain submission. Neither action sends a message.
+In development builds, **Edit draft** returns you to text already inserted. **Re-enable** only resets the button after an uncertain submission. Neither action sends a message.
 
 After a full quit, use this launcher for the panel or the official Start menu entry for the regular app.
 
@@ -129,7 +129,7 @@ Community link · [LINUX DO](https://linux.do/)
 
 选区只影响复制。点击发送前请核对完整内容，这会发起真实请求。如果显示「请核对」，先检查对话再决定是否重试。
 
-开发版中，点「用原发送键」会回到已插入预测的草稿，点「点此恢复」只恢复按钮。两者都不会发送消息。
+开发版中，点「回到草稿」会回到已插入预测的输入框，点「点此恢复」只恢复按钮。两者都不会发送消息。
 
 完全退出后，想用预测面板就从这个入口启动，想用原版就从开始菜单打开官方应用。
 

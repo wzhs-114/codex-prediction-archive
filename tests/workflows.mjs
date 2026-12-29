@@ -160,7 +160,8 @@ export async function workflows(page,act,click,settle){
       options.insert=text=>{actions.push(text);return {status:'inDraft',unchanged:()=>unchanged}};
     });
     await click('insert');await click('copy');await click('fold');await click('toggle');
-    assert.match(await insert.innerText(),/已输入未发送/);
+    assert.match(await insert.innerText(),/未发送\s*回到草稿/);
+    assert.match(await insert.getAttribute('title'),/已输入.*未发送/);
     await click('insert');
     assert.equal(await page.evaluate(()=>actions.length),1);
     assert.equal(await page.evaluate(()=>document.activeElement===options.editor),true);

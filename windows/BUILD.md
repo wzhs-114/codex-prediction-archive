@@ -1,5 +1,7 @@
 # Build the Windows x64 folder
 
+Set the package version in `package.json`. The build uses that version for the installer manifest and the first line of the bundled `START.md`. Leave the source guide unversioned. The package test compares the two values.
+
 Run from the repository root on Windows x64 after `npm ci --ignore-scripts`. Use a signed Windows x64 Node.js 24 binary from the OpenJS Foundation and the complete LICENSE from its matching source tag. The 2026-12-25 test used [Node.js v24.20.0](https://github.com/nodejs/node/blob/v24.20.0/LICENSE). This packaging task uses the .NET Framework 4.x compiler included with Windows.
 
 ```powershell

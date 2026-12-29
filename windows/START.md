@@ -1,4 +1,4 @@
-# Codex Predictions · v0.5.2 · Windows x64
+# Codex Predictions · Windows x64
 
 1. Save your work. Fully quit Codex, including its tray icon. Closing the last window can leave it running.
 2. Extract the entire folder and double-click **Codex Predictions.exe**. Keep the adjacent `app` directory. You can create a shortcut to the EXE anywhere.
@@ -11,7 +11,7 @@
 
 Open the gear to choose the entry, width and opening behavior. **Insert only** is the default. **One-click send** submits your whole draft and attachments after inserting. **Send prediction only** leaves them in the editor. Both send options require an explicit click and start real requests. Selecting a passage affects copying only.
 
-**Use draft** returns to text already inserted. Review it and use the editor's send button. If **Check chat** appears, check the conversation first. **Re-enable** resets the button without sending.
+**Edit draft** returns to text already inserted. Review it and use the editor's send button. If **Check chat** appears, check the conversation first. **Re-enable** resets the button without sending.
 
 ## Optional shortcuts
 
@@ -56,7 +56,7 @@ To remove a managed install, exit the prediction tray, fully quit Codex and use 
 
 点齿轮可设置入口、展开宽度和展开方式。默认「只输入」。「一键发送」会插入预测并提交整份草稿和附件，「只发预测」会保留原稿和附件。两种发送操作都需要主动点击，都会发起真实请求。拖选只影响复制。
 
-点「用原发送键」会回到已插入预测的草稿，核对后可用输入框里的发送键提交。看到「请核对」先检查对话，再点「点此恢复」。恢复按钮本身不会发消息。
+点「回到草稿」会回到已插入预测的输入框，核对后可用原生发送键提交。看到「请核对」先检查对话。若下方写着「点此恢复」，点一下只恢复按钮，不会发送消息。
 
 ### 可选的桌面快捷方式
 

@@ -30,9 +30,13 @@ try {
     Copy-Item -LiteralPath $NodeLicense -Destination (Join-Path $app 'NODE-LICENSE.txt')
     Copy-Item -LiteralPath 'archive.mjs','preview.mjs','companion.mjs','attach.mjs' -Destination $app
     Copy-Item -LiteralPath 'dist/archive.js' -Destination (Join-Path $app 'dist')
-    Copy-Item -LiteralPath 'LICENSE','windows/START.md' -Destination $out
+    Copy-Item -LiteralPath 'LICENSE' -Destination $out
     $fw = Split-Path -Parent $compiler
     $version = (Get-Content -Raw -LiteralPath 'package.json' | ConvertFrom-Json).version
+    # Stamp the guide from the same version as the embedded installer manifest.
+    $guide = [IO.File]::ReadAllText((Join-Path $source 'windows/START.md'))
+    $guide = $guide -replace '^# Codex Predictions ', "# Codex Predictions $([char]0xB7) v$version "
+    [IO.File]::WriteAllText((Join-Path $out 'START.md'),$guide,[Text.UTF8Encoding]::new($false))
     $payload = Join-Path $out 'payload.txt'
     $rows = @($version) + @(Get-ChildItem -LiteralPath $out -File -Recurse | ForEach-Object {
         (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash + ' ' + $_.FullName.Substring($out.TrimEnd('\').Length+1)
