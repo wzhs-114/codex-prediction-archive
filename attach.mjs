@@ -24,6 +24,7 @@ export async function waitForDesktop(port, browserId, read, signal) {
     if (list.some(p=>p?.type==='page' && p.url?.startsWith('app://-/index.html'))) {
       const url = selectDesktop(list,port);
       await verify();
+      signal.throwIfAborted();
       return url;
     }
     await pause(250,undefined,{signal});
@@ -42,7 +43,7 @@ export async function startArchive({port,browserId,storage,createSocket,read,scr
         timeout.throwIfAborted();
         fs.mkdirSync(storage,{recursive:true});
         const store = openArchive(path.join(storage,'prediction-archive.sqlite'));
-        ready();
+        try {ready()} catch(error) {store.close();throw error}
         return store;
       },signal);
       return;

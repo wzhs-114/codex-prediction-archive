@@ -30,6 +30,67 @@ test('stale archive replies, queued operations and requests after detach are rej
   assert.equal(channel.poll([]),null);
 });
 
+test('a failing scope check cancels only its own queued or in-flight operation',async()=>{
+  const channel=createChannel();
+  let gone=false;
+  const broken=()=>{if(gone)throw Error('unmounted');return true};
+  const first=channel.request(scope,broken,'list',0);
+  const good=channel.request(scope,()=>true,'settings');
+  assert.equal(channel.poll([]).length,2);
+  const next=channel.request(scope,broken,'clear');
+  const last=channel.request(scope,()=>true,'list',0);
+  const rejected=Promise.all([assert.rejects(first),assert.rejects(next)]);
+  gone=true;
+  try{
+    assert.deepEqual(channel.poll([{ok:true},{ok:true,data:1}]).map(j=>j.action),['list']);
+    channel.poll([{ok:true,data:2}]);
+    await rejected;
+    assert.deepEqual(await Promise.all([good,last]),[1,2]);
+  }finally{channel.close()}
+});
+
+test('do not execute a batch delivered after the companion was stopped',async()=>{
+  const stop=new AbortController();
+  let writes=0,closed=0,detached=0;
+  const socket={readyState:1,close(){closed++},send(encoded){
+    const {id,method,params}=JSON.parse(encoded);
+    let result;
+    if(method==='Runtime.evaluate')result={type:'function',objectId:'fixture'};
+    else if(params.arguments[0].value===null){detached++;result={value:null}}
+    else {stop.abort();result={value:[message('clear')]}}
+    this.onmessage({data:JSON.stringify({id,result:{result}})});
+  }};
+  await serve(socket,'fixture',()=>({execute:()=>writes++,close(){closed++}}),stop.signal);
+  assert.deepEqual({writes,closed,detached},{writes:0,closed:2,detached:1});
+});
+
+for(const phase of ['before','during'])test('stop '+phase+' installation never opens storage',async()=>{
+  const stop=new AbortController(),events=[];
+  if(phase==='before')stop.abort();
+  const socket={readyState:1,close(){events.push('close')},send(encoded){
+    const {id,method,params}=JSON.parse(encoded);
+    let result;
+    if(method==='Runtime.evaluate'){
+      events.push('mount');
+      stop.abort();
+      result={type:'function',objectId:'fixture'};
+    }else{
+      events.push(params.arguments[0].value===null?'detach':'unexpected poll');
+      result={value:null};
+    }
+    this.onmessage({data:JSON.stringify({id,result:{result}})});
+  }};
+  await serve(socket,'fixture',()=>assert.fail('opened storage'),stop.signal);
+  assert.deepEqual(events,phase==='before'?['close']:['mount','detach','close']);
+});
+
+test('a closed transport rejects without sending or waiting for a response',async()=>{
+  let closed=false;
+  await assert.rejects(serve({readyState:3,close(){closed=true},send(){assert.fail()}},
+    'fixture',()=>assert.fail(),new AbortController().signal),/disconnected/);
+  assert.ok(closed);
+});
+
 test('unsupported or already active page never opens a database',async()=>{
   for(const value of ['unsupported','already-active']){
     let opened=false,closed=false;

@@ -36,6 +36,33 @@ test('reject an exchanged browser, duplicate pages, cross-port or non-loopback e
   await assert.rejects(waitForDesktop(port,browserId,()=>assert.fail(),AbortSignal.abort()),{name:'AbortError'});
 });
 
+test('an existing reader is not a loading page and never starts another retry loop',async()=>{
+  let attempts=0;
+  await assert.rejects(startArchive({port,browserId,storage:'unused',script:'fixture',signal:signal(),
+    read:async k=>k==='version'?browser:[page],ready(){assert.fail()},
+    createSocket(){
+      assert.equal(++attempts,1,'second attachment to an already active page');
+      return {readyState:1,close(){},send(encoded){
+        const {id}=JSON.parse(encoded);
+        const result={type:'string',value:'already-active'};
+        this.onmessage({data:JSON.stringify({id,result:{result}})});
+      }};
+    }}),/Already active/);
+});
+
+test('stop during the last identity check prevents opening the socket',async()=>{
+  const stop=new AbortController();
+  let checks=0;
+  await assert.rejects(startArchive({port,browserId,storage:'unused',script:'fixture',signal:stop.signal,
+    read:async key=>{
+      if(key==='list')return [page];
+      if(++checks===2)stop.abort();
+      return browser;
+    },ready:()=>assert.fail('ready after stop'),createSocket:()=>assert.fail('socket after stop')
+  }),{name:'AbortError'});
+  assert.equal(checks,2);
+});
+
 test('early page is retried, one ready acknowledgment follows successful attachment only',async()=>{
   const storage=mkdtempSync('./cpa-test-'), db=path.join(storage,'prediction-archive.sqlite');
   let attempts=0,ready=0,closed=0;

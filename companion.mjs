@@ -42,6 +42,7 @@ export async function serve(socket, script, open, signal) {
   let sequence=0, store;
   function call(method,params) {
     return new Promise((resolve,reject)=>{
+      if(socket.readyState>1)return reject(Error('Desktop disconnected'));
       const id=++sequence;
       const timer=setTimeout(fail,8000);
       function fail(){clearTimeout(timer);reject(Error('Desktop unavailable'))}
@@ -62,31 +63,37 @@ export async function serve(socket, script, open, signal) {
     });
   }
   try {
+    if(signal.aborted)return;
     const result=await call('Runtime.evaluate',{expression:script,awaitPromise:true,silent:true});
-    if(result.type!=='function'||!result.objectId)throw Error('Not installed');
+    if(result.type==='string'&&result.value==='already-active')throw Error('Already active');
+    if(result.type==='string'&&result.value==='unsupported')throw Error('Not installed');
+    if(result.type!=='function'||!result.objectId)throw Error('Unexpected desktop response');
     const poll=results=>call('Runtime.callFunctionOn',{
       objectId:result.objectId, functionDeclaration:'function(results){return this(results)}',
       arguments:[{value:results}],returnByValue:true,silent:true
     });
     try{
+      if(signal.aborted)return;
       store=open();
       let results=[], nextSweep=Date.now()+3600000;
       while(!signal.aborted){
         const {value:jobs}=await poll(results);
-        if(jobs===null)return;
+        if(signal.aborted||jobs===null)return;
         if(!Array.isArray(jobs)||jobs.length>64)throw Error('Invalid batch');
         results=jobs.map(job=>{
           try{return {ok:true,data:execute(store,job)}}catch{return {ok:false}}
         });
         if(Date.now()>=nextSweep){store.sweep();nextSweep=Date.now()+3600000}
-        if(!jobs.length)await pause(300);
+        if(!jobs.length){
+          try{await pause(300,undefined,{signal})}
+          catch(error){if(!signal.aborted)throw error}
+        }
       }
     }finally{
       if(socket.readyState===1)await poll(null);
     }
   }finally{
-    socket.close();
-    store?.close();
+    try{socket.close()}finally{store?.close()}
   }
 }
 
