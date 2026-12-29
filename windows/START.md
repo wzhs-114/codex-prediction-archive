@@ -11,6 +11,8 @@
 
 Open the gear to choose the entry, width and opening behavior. **Insert only** is the default. **One-click send** submits your whole draft and attachments after inserting. **Send prediction only** leaves them in the editor. Both send options require an explicit click and start real requests. Selecting a passage affects copying only.
 
+**Use draft** returns to text already inserted. Review it and use the editor's send button. If **Check chat** appears, check the conversation first. **Re-enable** resets the button without sending.
+
 ## Optional shortcuts
 
 Run **Codex Predictions Setup.exe** to add a separate desktop link, or select an existing Codex link to back up and redirect. All choices start off. Only simple shortcuts to the supported app on your own desktop are eligible. Pinned items, custom arguments and other launchers stay unchanged. Review the paths under the selected item before applying. Uncheck it and save to restore the original.
@@ -29,9 +31,13 @@ Keep just one Codex launcher active in **Windows Settings → Apps → Startup**
 
 For a managed upgrade, exit the installed prediction tray, close its Setup, fully quit Codex including its tray, extract the new full ZIP to an empty folder and run the **new** Setup. Check the version and existing options, then click **Upgrade**. If files are in use, close the running copy and retry. If a previous operation was interrupted, use **Recover** before continuing. Portable users can run the launcher in the new folder directly.
 
+If installed files are missing, use **Restore missing files** in Setup from the exact same build, when available. It keeps modified files intact. Check **Windows Startup apps** if a sign-in entry is disabled by Windows.
+
 This release detects the current x64 Codex Store package. A changed version number or asset hash alone no longer blocks attachment. If the required interfaces change, the panel will stay disconnected. The launcher is unsigned. It starts the official app with a random loopback debugging port. Other local programs can potentially control that window through the port. Use only on a trusted machine. The port can remain open if panel startup fails or the panel disconnects, until you fully quit Codex.
 
 The companion uses the existing local history at `%LOCALAPPDATA%\CodexPredictionArchive\prediction-archive.sqlite`. New identities default to 30 days of local recording. Use the gear to disable recording. History is plaintext SQLite. No model requests are made by the companion. No theme or separate Node installation is required. The signed Node.js runtime is covered by `app/NODE-LICENSE.txt`.
+
+Clearing or expiring the latest entry leaves one hashed marker per account and chat to prevent a cached duplicate. The marker contains no prediction text or timestamp. Saving a new entry in that chat removes it.
 
 If the launcher reports code 2, check the Store version. For code 3, fully quit before retrying. For code 4, extract the complete ZIP into a fresh directory. For other errors, fully quit and check compatibility. Never disable system protections to run this tool.
 
@@ -49,6 +55,8 @@ To remove a managed install, exit the prediction tray, fully quit Codex and use 
 ### 预测面板
 
 点齿轮可设置入口、展开宽度和展开方式。默认「只输入」。「一键发送」会插入预测并提交整份草稿和附件，「只发预测」会保留原稿和附件。两种发送操作都需要主动点击，都会发起真实请求。拖选只影响复制。
+
+点「用原发送键」会回到已插入预测的草稿，核对后可用输入框里的发送键提交。看到「请核对」先检查对话，再点「点此恢复」。恢复按钮本身不会发消息。
 
 ### 可选的桌面快捷方式
 
@@ -68,9 +76,13 @@ To remove a managed install, exit the prediction tray, fully quit Codex and use 
 
 已使用固定目录时，先退出已安装的预测托盘、关闭旧设置窗口并完全退出 Codex（包括 Codex 托盘），再把新版完整 ZIP 解压到空目录，运行**新包里**的 Setup，核对版本与原有选项后点「升级」。若提示文件占用，请关闭运行中的版本后重试。若上次操作中断，先点「恢复上次操作」。仅用便携版时，直接从新目录启动即可。
 
+安装文件缺失时，若原安装包的 Setup 提供「补齐缺失文件」，请用与已安装版本完全相同的构建补齐。它不会覆盖被改动的文件。如果 Windows 禁用了某个登录入口，可在系统的「启动应用」中查看。
+
 自动识别当前 x64 微软商店版 Codex，单纯的版本号或资源哈希变化不再阻止接入。必要接口不兼容时面板停止接入。启动器尚未签名。启动时会开启一个随机本机调试端口，仅限可信电脑使用。其他本地程序也可能通过它控制该窗口。面板启动失败或断开后端口仍可能存在，完全退出 Codex 才能关闭。
 
 沿用 `%LOCALAPPDATA%\CodexPredictionArchive\prediction-archive.sqlite` 的本地历史。新身份默认记录 30 天，可在齿轮设置里关闭。SQLite 明文保存。伴随程序不额外请求模型，无需安装主题或 Node.js。包内运行时许可见 `app/NODE-LICENSE.txt`。
+
+清空或到期删除最新记录后，每个账号的每条相关对话只留一份哈希标记，防止同一缓存重新入库。标记不含原文和时间，下次在该对话成功保存新预测时移除。
 
 遇到代码 2，请核对商店版本。代码 3 表示有实例在运行，完全退出后再试。代码 4 请重新完整解压到新目录。其他错误请先完全退出，再核对兼容性。请勿为了启动工具关闭系统防护。
 

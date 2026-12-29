@@ -148,7 +148,7 @@ function composerAnchor(editor){
 
 // Resolve the existing controller only on an explicit insert. A React ancestor
 // can belong to another composer, so require the exact live ProseMirror DOM.
-function insertAtCaret(editor,text,send){
+function insertAtCaret(editor,text,send,isCopy){
   const doc=editor.ownerDocument;
   if(!doc.hasFocus()||!enabledEditor(editor)||
      [...doc.querySelectorAll(selector)].filter(enabledEditor).length!==1)return 'error';
@@ -166,16 +166,39 @@ function insertAtCaret(editor,text,send){
       if(!tr.docChanged)return 'error';
       // Build 48034 uses ProseMirror history. Isolate this edit from typing
       // both immediately before and immediately after the button click.
-      view.dispatch(tr.setMeta('closeHistory$',true).scrollIntoView());
-      if(!view.isDestroyed){
-        view.dispatch(view.state.tr.setMeta('closeHistory$',true));
-        view.focus();
+      try{
+        view.dispatch(tr.setMeta('closeHistory$',true).scrollIntoView());
+        if(!view.isDestroyed){
+          view.dispatch(view.state.tr.setMeta('closeHistory$',true));
+          view.focus();
+        }
+      }catch{
+        // A host plugin may fail after the insertion was applied.
+        if(!send||view.isDestroyed||!view.state.doc.eq(tr.doc))return 'error';
+        return draftResult(view,'inDraft');
       }
-      return send?submitInserted(editor,controller,tr.doc,send):'success';
+      if(!send)return 'success';
+      return sendDraft(editor,controller,tr.doc,send,isCopy);
     }
     if(el.hasAttribute('data-composer-input'))break;
   }
   return 'error';
+}
+
+function draftResult(view,status){
+  // ProseMirror documents are immutable. Check identity only, without
+  // retaining a draft snapshot or inspecting text on each keystroke.
+  const written=new WeakSet([view.state.doc]);
+  return {status,unchanged:()=>!view.isDestroyed&&written.has(view.state.doc)};
+}
+
+async function sendDraft(editor,controller,expected,confirm,isCopy){
+  const view=controller.view;
+  let result;
+  try{result=await submitInserted(editor,controller,expected,confirm,isCopy)}
+  catch{result='unsent'}
+  if(result==='submitted')return result;
+  return draftResult(view,result==='unknown'?'checkDraft':'inDraft');
 }
 
 export function attach(editor,source,{
@@ -212,7 +235,7 @@ export function attach(editor,source,{
     const keep=partial?unexpired:()=>false;
     records=records.filter(keep);
     if(previous?.archived&&!keep(previous))previous=null;
-    panel?.revokeHistory?.(keep);
+    panel?.revokeHistory?.(keep,partial);
     trackExpiry();
   }
   const clear=(keepPanel=false)=>{
@@ -331,7 +354,7 @@ export function attach(editor,source,{
           throw Error('Invalid selection');
         return copy(text.slice(start,end));
       },
-      insert:(text,kind,confirm,only)=>{
+      insert:(text,kind,confirm,only,isCopy)=>{
         authorizeText(text,kind);
         if(!confirm)return only?'unsent':insertAtCaret(editor,text);
         const safe=()=>live&&stamp===id&&!next.running&&!next.waiting&&same(next,source.scope())&&
@@ -341,7 +364,7 @@ export function attach(editor,source,{
         return insertAtCaret(editor,text,()=>{
           authorizeText(text,kind);
           return safe();
-        });
+        },isCopy);
       },
       watch:active=>{
         if(!live||stamp!==id||next.running||next.waiting)return;

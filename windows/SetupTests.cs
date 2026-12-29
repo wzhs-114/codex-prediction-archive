@@ -117,6 +117,64 @@ internal static class SetupTests {
             "a deleted redirected original is not a generated link");
         Test(!File.Exists(redirect) && app.Inspect().Has("redirect"),"preserve the redirected link backup for review");
     }
+    static void RollbackOwnership(string temp) {
+        var a=Fixture(temp,"0.5.2",new SignInStatus());
+        a.Apply(a.Inspect(),false,true,true,false,false);
+        string login=Path.Combine(a.Startup,DesktopLinks.Name);
+        string tray=Path.Combine(a.Startup,DesktopLinks.TrayName);
+        a.Checkpoint=p=>{
+            if(p=="link" && !File.Exists(login) && File.Exists(tray)) File.Delete(tray);
+        };
+        Fails(()=>a.Apply(a.Inspect(),false,false,false,false,false),"second shortcut deleted outside a running save");
+        Test(File.Exists(login) && !File.Exists(tray) && !a.Inspect().Pending,
+            "live rollback restores only changes made by that save");
+    }
+    static void MissingFiles(string temp) {
+        var a=Fixture(temp,"0.5.2",new SignInStatus());
+        a.Apply(a.Inspect(),true,true,true,false,false);
+        string runtime=Path.Combine(a.Current,@"app\node.exe");
+        File.Delete(runtime);
+        var s=a.Inspect();
+        Test(s.NeedsRepair("login") && !s.NeedsRepair("tray"),"a missing runtime affects only the Codex launcher");
+        a.Apply(s,true,false,true,false,false);
+        Fails(()=>a.Apply(a.Inspect(),true,true,true,false,false),"cannot create a broken login link");
+        var inPlace=new Installer(a.Root,a.Current,a.Desktop,a.Startup,a.Official,a.VersionText,a.Expected,a.LoginProbe);
+        Fails(()=>inPlace.Repair(a.Inspect()),"the incomplete installation cannot serve as its own repair source");
+        var other=Fixture(temp,"0.5.3",new SignInStatus());
+        Fails(()=>other.Repair(other.Inspect()),"another build cannot fill gaps in this installation");
+        string input=Path.Combine(a.Source,@"app\node.exe");
+        var known=File.ReadAllBytes(input);
+        File.AppendAllText(input,"edited");
+        Fails(()=>a.Repair(a.Inspect()),"a changed repair source is rejected");
+        Test(!File.Exists(runtime),"invalid repair package leaves gaps untouched");
+        File.WriteAllBytes(input,known);
+        File.WriteAllText(a.Exe,"modified launcher");
+        Fails(()=>a.Repair(a.Inspect()),"a changed installed file is protected");
+        Test(File.ReadAllText(a.Exe)=="modified launcher" && !File.Exists(runtime),"repair never overwrites changed files");
+        File.Copy(Path.Combine(a.Source,Installer.LauncherFile),a.Exe,true);
+        string stamp=Installer.Digest(a.StatePath);
+        var pending=a.Inspect();
+        File.WriteAllText(runtime,"external replacement");
+        Fails(()=>a.Repair(pending),"a gap filled externally cannot be overwritten");
+        Test(File.ReadAllText(runtime)=="external replacement","external replacement intact");
+        File.Delete(runtime);
+        a.Repair(a.Inspect());
+        Installer.VerifyFiles(a.Current,a.Expected,true);
+        Test(Installer.Digest(a.StatePath)==stamp && !a.Inspect().Has("login") && a.Inspect().Has("tray"),
+            "repair fills only absent files without changing startup selections");
+        Directory.Move(a.Current,Path.Combine(a.Root,"moved-by-user"));
+        a.Checkpoint=point=>{if(point=="repair")throw new IOException("repair interrupted");};
+        Fails(()=>a.Repair(a.Inspect()),"interrupted repair retains individually verified additions");
+        Test(a.Inspect().Missing.Count==a.Expected.Count-1 && !File.Exists(a.Pending) && Installer.Digest(a.StatePath)==stamp,
+            "interruption leaves startup choices and the settings journal unchanged");
+        a.Checkpoint=delegate {};
+        a.Repair(a.Inspect());
+        Installer.VerifyFiles(a.Current,a.Expected,true);
+        Test(File.Exists(Path.Combine(a.Root,"moved-by-user",Installer.LauncherFile)) && Installer.Digest(a.StatePath)==stamp,
+            "the original package can re-create a completely missing program folder");
+        a.Apply(a.Inspect(),false,false,false,true,false);
+        Test(!Directory.Exists(a.Current),"uninstall works again after repair");
+    }
     static void StartupCollisions(string temp) {
         var app=Fixture(temp,"0.5.2",new SignInStatus());
         app.Apply(app.Inspect(),false,true,true,false,false);
@@ -328,6 +386,8 @@ internal static class SetupTests {
             Exercise(dir);
             RecoveryIntegrity(Path.Combine(dir,"recovery"));
             DeletedLinks(Path.Combine(dir,"deleted"));
+            RollbackOwnership(Path.Combine(dir,"rollback"));
+            MissingFiles(Path.Combine(dir,"repair"));
             StartupCollisions(Path.Combine(dir,"startup-collisions"));
             Console.WriteLine("Windows setup checks: "+count);
         } catch (Exception e) { Console.Error.WriteLine(e); Environment.ExitCode=1; }

@@ -19,6 +19,9 @@ internal static class Launcher {
     internal const string Family = "OpenAI.Codex_2p2nqsd0c76g0";
     static readonly string Folder = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app");
     static readonly string Node = Path.Combine(Folder, "node.exe");
+    internal static readonly string[] RuntimeFiles = {
+        "node.exe", "attach.mjs", "archive.mjs", "companion.mjs", "preview.mjs", @"dist\archive.js"
+    };
     static readonly string Data = Path.Combine(Environment.GetFolderPath(
         Environment.SpecialFolder.LocalApplicationData), "CodexPredictionArchive");
     static readonly bool Chinese = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh";
@@ -225,8 +228,7 @@ internal static class Launcher {
     static int Run(bool check) {
         string exe = DesktopPath();
         if (exe == null) return 2;
-        foreach (var item in new[] { "node.exe", "attach.mjs", "archive.mjs", "companion.mjs",
-                                     "preview.mjs", @"dist\archive.js" })
+        foreach (var item in RuntimeFiles)
             if (!File.Exists(Path.Combine(Folder,item))) return 4;
         if (FileVersionInfo.GetVersionInfo(Node).FileMajorPart != 24) return 4;
         if (IsCodexRunning()) return 3;

@@ -328,3 +328,94 @@ test('running uses immediate predecessor only, never reads, late new scope canno
     assert.deepEqual(rows(db,active),[]);
   }finally{control.close();channel.close();db.close()}
 })
+
+for(const action of ['clear','sweep','on open','shorten','extend'])test(
+  'a removed prediction cannot return from the same cache after '+action,()=>{
+  const dir=mkdtempSync('./cpa-test-'),file=dir+'/history.sqlite',day=86400000;
+  let time=500,db;
+  try{
+    db=openArchive(file,()=>time);
+    db.execute(message('days',action==='shorten'?30:1));
+    db.execute(save({...scope,latestTurnId:'older'},'older'));
+    db.execute(save());
+    db.execute(message('enabled',false));
+    if(action==='clear'){
+      db.execute(message('clear',null,{...scope,running:true,previousTurnId:'r',latestTurnId:'next'}));
+    }else{
+      time+=day;
+      if(action==='shorten')db.execute(message('days',1));
+      if(action==='extend')db.execute(message('days',90));
+      if(action==='sweep')db.sweep();
+    }
+    db.close();db=openArchive(file,()=>time);
+    db.execute(message('enabled',true));
+    assert.deepEqual(rows(db),[]);
+    db.execute(message('clear')); // Clearing an already empty page must not reset suppression.
+    db.execute(save());
+    assert.deepEqual(rows(db),[]);
+    const running={...scope,running:true,previousTurnId:'r',latestTurnId:'next'};
+    assert.equal(db.execute(message('previous',null,running)),null);
+    for(const other of [{...scope,accountId:'b'},{...scope,userId:'v'},{...scope,threadId:'t'}]){
+      db.execute(save(other));
+      assert.equal(rows(db,other)[0].text,original);
+    }
+    db.execute(save());
+    assert.deepEqual(rows(db),[]);
+    db.execute(save(scope,'new prediction for the same turn'));
+    assert.equal(rows(db)[0].text,'new prediction for the same turn');
+    db.execute(save({...scope,latestTurnId:'next'},original));
+    assert.equal(rows(db)[0].text,original);
+  }finally{
+    db?.close();
+    try{unlinkSync(file)}finally{rmdirSync(dir)}
+  }
+});
+
+test('only the latest deleted row leaves a single digest pair, retired on the next insert',()=>{
+  withStore((db,inspect,advance)=>{
+    const guards=()=>inspect.prepare('SELECT * FROM replay_guard').all();
+    db.execute(message('clear'));
+    db.execute(message('enabled',false));
+    db.execute(save());
+    db.execute(message('clear'));
+    assert.deepEqual(guards(),[]);
+    db.execute(message('enabled',true));
+    db.execute(message('days',1));
+    db.execute(save({...scope,latestTurnId:'past'},'old'));
+    advance(1);db.execute(save());
+    advance(86400000-1);
+    assert.equal(db.sweep().changes,1);
+    assert.equal(db.sweep().changes,0);
+    assert.deepEqual(guards(),[],'a newer row still belongs to this thread');
+    db.execute(message('clear'));
+    assert.equal(guards().length,1);
+    const [marker]=guards();
+    assert.equal(Object.keys(marker).length,2);
+    for(const digest of Object.values(marker))assert.match(digest,/^[0-9a-f]{64}$/);
+    const before=inspect.prepare('PRAGMA data_version').get().data_version;
+    db.execute(save());db.execute(save());
+    assert.equal(inspect.prepare('PRAGMA data_version').get().data_version,before);
+    assert.deepEqual(rows(db),[]);
+    db.execute(save({...scope,latestTurnId:'next'}));
+    assert.equal(rows(db)[0].text,original);
+    assert.deepEqual(guards(),[]);
+  });
+});
+
+test('removal and replay protection are atomic in both directions',()=>{
+  withStore((db,inspect)=>{
+    const n=()=>inspect.prepare('SELECT count(*) AS n FROM replay_guard').get().n;
+    db.execute(save());
+    inspect.exec("CREATE TRIGGER fail_clear BEFORE DELETE ON predictions BEGIN SELECT RAISE(ABORT,'blocked'); END;");
+    assert.throws(()=>db.execute(message('clear')),/blocked/);
+    assert.equal(rows(db).length,1);assert.equal(n(),0);
+    inspect.exec('DROP TRIGGER fail_clear');
+    db.execute(message('clear'));
+    inspect.exec("CREATE TRIGGER fail_save BEFORE DELETE ON replay_guard BEGIN SELECT RAISE(ABORT,'blocked'); END;");
+    assert.throws(()=>db.execute(save(scope,'changed')),/blocked/);
+    assert.equal(rows(db).length,0);assert.equal(n(),1);
+    inspect.exec('DROP TRIGGER fail_save');
+    db.execute(save(scope,'changed'));
+    assert.equal(rows(db)[0].text,'changed');assert.equal(n(),0);
+  });
+});

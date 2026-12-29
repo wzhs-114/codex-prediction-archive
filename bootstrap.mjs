@@ -27,34 +27,56 @@ export function compatibleRenderer(req){
   }catch{return false}
 }
 
+// A duplicate connection may have found a healthy reader or the last UI of
+// a companion that just exited. Reuse the existing watchdog to tell them apart.
+// Only a missed heartbeat can admit a retry. An explicit detach stays final.
+export function readerLease(onExpire){
+  let timer,waiting,reply;
+  function finish(value){
+    clearTimeout(timer);
+    reply?.(value);
+    waiting=reply=null;
+  }
+  function close(){finish('already-active')}
+  function renew(){
+    close();
+    timer=setTimeout(()=>{finish('expired');onExpire()},15000);
+  }
+  function check(){return waiting??=new Promise(resolve=>{reply=resolve})}
+  return {check,renew,close};
+}
+
 export async function start(archive=false){
   const entry=desktopEntry(window);
   if(!entry)return 'unsupported';
-  if(window[handle])return 'already-active';
+  const existing=()=>archive&&window[handle].check?window[handle].check():'already-active';
+  if(window[handle])return existing();
   let req;
   try {req=(await import(/* @vite-ignore */ entry)).__webpack_require__}
   catch{return 'unsupported'}
   if(desktopEntry(window)!==entry||!compatibleRenderer(req))return 'unsupported';
-  if(window[handle])return 'already-active';
+  if(window[handle])return existing();
   const channel=archive && createChannel();
   const close=archive ? install(req,channel.request) : install(req);
-  let timer;
+  let lease;
   const detach=()=>{
     if(window[handle]!==detach)return;
     delete window[handle];
-    clearTimeout(timer);
+    lease?.close();
     if(channel)channel.close();
     close();
   };
   window[handle]=detach;
   if(channel){
-    const renew=()=>{clearTimeout(timer);timer=setTimeout(detach,15000)};
-    renew();
-    return results=>{
+    lease=readerLease(detach);
+    // The socket can disappear between mounting and the very first poll.
+    detach.check=lease.check;
+    lease.renew();
+    return (results,wait=false)=>{
       if(results===null)detach();
       if(window[handle]!==detach)return null;
-      renew();
-      return channel.poll(results);
+      lease.renew();
+      return channel.poll(results,wait&&!document.hidden);
     };
   }
   return 'installed';

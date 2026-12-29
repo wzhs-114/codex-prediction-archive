@@ -103,6 +103,11 @@ const dockStyles=`
   .surface[data-dock] .reader.stacked{display:flex;flex-wrap:wrap;width:var(--dock-width);row-gap:5px}
   .reader.stacked [data-content],.reader.stacked .empty{order:-1;flex:1 0 100%;margin:0;padding:2px 4px}
   .reader.stacked [data-action=history] span{display:none}
+  /* If two rows would clip the actions, retain the same right edge and
+     put the scrollable prediction and compact actions on a single line. */
+  .surface[data-dock] .reader.stacked.shallow{flex-wrap:nowrap;row-gap:0;padding:3px;gap:1px}
+  .reader.stacked.shallow :is([data-content],.empty){flex:1 1 0;padding:0 2px;min-width:0}
+  .reader.stacked.shallow .bar [data-action=history]{width:24px;min-width:24px}
   .reader.stacked :is(.bar,.foot) button:not(.copy){font-size:12px;padding-inline:3px}
   .surface[data-dock] .settings .dock-note{font-size:12px;color:var(--soft);padding:2px 8px}
   .surface[data-dock] .settings .group button{font-size:13px}
@@ -350,6 +355,7 @@ export function createDock({concealed,doc,win,editor,host,root,surface,toggle,sh
           edge=block.top-4;
       }
     }
+    sheet.classList.toggle('shallow',edge-top<66);
     const shift=Math.max(0,r.top-edge);
     if(!slot)toggle.style.bottom=shift+'px';else toggle.style.bottom='auto';
     sheet.style.bottom=shift+'px';

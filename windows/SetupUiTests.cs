@@ -66,6 +66,82 @@ internal static class SetupUiTests {
         app.Apply(app.Inspect(),false,false,true,false);
         Assert(!Directory.Exists(app.Current),"remove real payload from isolated folder");
     }
+    static void RetryRedirects(string dir) {
+        var old=SetupTests.Fixture(dir,"0.5.1",new SignInStatus());
+        foreach(var name in new[]{"A.lnk","B.lnk"}) DesktopLinks.Create(Path.Combine(old.Desktop,name),old.Official,"");
+        var selected=old.Inspect();
+        foreach(var link in selected.Options)link.Selected=true;
+        old.Apply(selected,false,false,false,false,false);
+        var a=SetupTests.Fixture(dir,"0.5.2",new SignInStatus());
+        var ui=new SetupView(a,true);
+        ui.Box("Redirect").IsChecked=false;
+        using(File.Open(a.TrayExe,FileMode.Open,FileAccess.Read,FileShare.Read)) Click(ui,"Apply");
+        ui.Box("Redirect").IsChecked=true;
+        var rows=ui.Get<StackPanel>("Candidates").Children.OfType<CheckBox>().ToArray();
+        Assert(ui.B("Apply").IsEnabled && rows.Length==2 && rows.All(b=>b.IsChecked==true) &&
+            ui.Snapshot.Options.All(o=>o.Selected),"retry preserves both visible and underlying redirect selections");
+        foreach(bool value in new[]{false,true}) {
+            rows[0].IsChecked=value;
+            rows[0].RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+        }
+        Click(ui,"Apply");
+        Assert(a.Inspect().State.Links.Count(l=>l.Kind=="redirect")==2 && a.Matches(a.Inspect().State),
+            "changing one row during retry leaves the second selected shortcut managed");
+    }
+    static void StartupHealth(string dir) {
+        var flags=new SignInStatus();
+        var a=SetupTests.Fixture(dir,"0.5.2",flags);
+        a.Apply(a.Inspect(),true,true,true,false,false);
+        var json=new System.Web.Script.Serialization.JavaScriptSerializer();
+        Func<Dictionary<string,bool>> read=()=>json.Deserialize<Dictionary<string,bool>>(
+            Setup.StartupStatus(a.Inspect(false),true,()=>false,()=>false));
+        File.Delete(a.Exe);
+        var s=read();
+        Assert(s["available"] && s["startup"] && s["startupRepair"] && !s["trayRepair"],
+            "missing launcher allows disabling the configured Codex startup");
+        Assert(Setup.ApplyPanelStartup(a,"codex-on")==5 && Setup.ApplyPanelStartup(a,"codex-off")==0 &&
+            Setup.ApplyPanelStartup(a,"codex-on")==5 && Setup.ApplyPanelStartup(a,"tray-off")==0 &&
+            Setup.ApplyPanelStartup(a,"tray-on")==0,"only the broken startup cannot be enabled");
+        var ui=new SetupView(a,true);
+        Assert(!ui.Box("Login").IsEnabled && ui.Box("Tray").IsEnabled && ui.B("Repair").IsEnabled,
+            "Setup offers repair without disabling the working switch");
+        ui.Box("Tray").IsChecked=false;
+        Capture(ui,"repair-missing");
+        Click(ui,"Repair");
+        Assert(File.Exists(a.Exe) && ui.Box("Login").IsEnabled && !ui.On("Tray") && a.Inspect().Has("tray"),
+            "repair preserves unsaved choices and does not change the live switches");
+        flags.OwnDisabled=true;
+        ui.Box("Login").IsChecked=true;
+        Click(ui,"Apply");
+        Assert(ui.Get<TextBlock>("Status").Text.Contains("禁用") && !ui.Get<TextBlock>("Status").Text.Contains("生效"),
+            "Setup distinguishes saving an entry from Windows enabling it");
+        flags.OwnDisabled=false;
+        Click(ui,"Rescan");
+        Assert(!ui.Get<TextBlock>("Status").Text.Contains("禁用"),"rescan clears an outdated Windows approval message");
+        foreach(var kind in new[]{"codex","tray"}) {
+            bool tray=kind=="tray";
+            string other=tray?"codex":"tray";
+            Assert(Setup.ApplyPanelStartup(a,kind+"-on")==0,"prepare owned "+kind+" shortcut");
+            string link=Path.Combine(a.Startup,tray?DesktopLinks.TrayName:DesktopLinks.Name);
+            File.Delete(link);
+            DesktopLinks.Create(link,Path.Combine(dir,"Other App.exe"),"");
+            string foreign=Installer.Digest(link);
+            var state=read();
+            string key=tray?"tray":"startup";
+            Assert(state["available"] && state[key+"Blocked"] && !state[key] &&
+                Setup.ApplyPanelStartup(a,kind+"-on")==5 && Setup.ApplyPanelStartup(a,kind+"-off")==5,
+                "an external "+kind+" replacement is never reported as ours");
+            Assert(Setup.ApplyPanelStartup(a,other+"-on")==0 && Setup.ApplyPanelStartup(a,other+"-off")==0 &&
+                Installer.Digest(link)==foreign,"the other switch still works without touching the replacement");
+            ui.Load();
+            Assert(!ui.Box(tray?"Tray":"Login").IsEnabled && ui.Box(tray?"Login":"Tray").IsEnabled,
+                "Setup only disables the unowned "+kind+" shortcut");
+            Capture(ui,"foreign-"+kind);
+            File.Delete(link);
+            Click(ui,"Rescan");
+            Assert(ui.Box(tray?"Tray":"Login").IsEnabled,"rescan releases the cleared shortcut name");
+        }
+    }
     static void ConcurrentChanges(string dir) {
         var app=SetupTests.Fixture(dir,"0.5.2",new SignInStatus());
         app.Apply(app.Inspect(),true,true,true,false,false);
@@ -110,6 +186,8 @@ internal static class SetupUiTests {
             Directory.CreateDirectory(output);
             var application=new Application();
             var dir=Path.Combine(output,"fixture-"+Guid.NewGuid().ToString("N"));
+            RetryRedirects(Path.Combine(dir,"redirect"));
+            StartupHealth(Path.Combine(dir,"health"));
             ConcurrentChanges(Path.Combine(dir,"concurrent"));
             if(args.Length>1) VerifyPackage(Path.GetFullPath(args[1]),Path.Combine(dir,"package"));
             var status=new SignInStatus();

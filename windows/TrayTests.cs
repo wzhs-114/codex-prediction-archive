@@ -75,6 +75,20 @@ internal static class TrayTests {
                 menu.ApplyState(new TrayState{installed=true,available=true,running=true,runtimeUnknown=true});
                 Check(menu.Runtime.Text.Contains("运行中") && menu.Runtime.Text.Contains("未知"),
                     "unavailable companion probe is distinct from a disconnected companion");
+                state=new TrayState{installed=true,available=true,startupBlocked=true,trayDisabled=true};
+                menu.ApplyState(state);
+                Check(!menu.CodexLogin.Enabled && menu.TrayLogin.Enabled && menu.CodexLogin.Text.Contains("占用"),
+                    "an occupied Codex link leaves tray startup editable");
+                menu.TrayLogin.PerformClick(); Wait(menu);
+                Check(menu.TrayLogin.Checked && message.Contains("禁用") && !message.Contains("生效"),
+                    "saving a disabled tray entry never promises it will run");
+                state=new TrayState{installed=true,available=true,trayBlocked=true,startupRepair=true,startup=true};
+                menu.ApplyState(state);
+                Check(menu.CodexLogin.Enabled && !menu.TrayLogin.Enabled && menu.CodexLogin.Text.Contains("修复"),
+                    "a broken Codex startup can be turned off");
+                menu.CodexLogin.PerformClick(); Wait(menu);
+                Check(!menu.CodexLogin.Enabled && !menu.CodexLogin.Checked,
+                    "a missing launcher cannot be re-enabled before repair");
             }
             using(var menu=new TrayMenu(false,()=>state,command=>0,(text,kind)=>{})) {
                 menu.ApplyState(new TrayState{installed=true,available=true,tray=true,trayDisabled=true,startup=true,ownDisabled=true});

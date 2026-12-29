@@ -50,3 +50,18 @@ test('no Setup or untrusted startup results never become a confirmed off switch'
     assert.equal(status.tray,undefined);
   }
 });
+
+test('a blocked or incomplete sign-in entry does not hide the other switch',()=>{
+  for(const key of ['startup','tray']){
+    for(const flag of ['Blocked','Repair']){
+      const other=key==='tray'?'startup':'tray';
+      const f=fixture({[key+flag]:true,[other]:true},5);
+      const state=f.run(key,true);
+      assert.equal(state[key+flag],true);
+      assert.equal(state[other],true);
+      assert.equal(state.available,true);
+      assert.equal(state.issue,key+flag);
+      assert.equal(f.calls.at(-1),'status');
+    }
+  }
+});

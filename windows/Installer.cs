@@ -32,7 +32,16 @@ internal sealed class SetupSnapshot {
     internal List<EntryChoice> Options = new List<EntryChoice>();
     internal SignInStatus Login;
     internal bool Pending;
-    internal bool Has(string kind) { return State.Links.Any(l => l.Kind == kind); }
+    internal readonly HashSet<string> Blocked = new HashSet<string>();
+    internal readonly HashSet<string> Missing = new HashSet<string>();
+    internal bool Has(string kind) { return !Blocked.Contains(kind) && State.Links.Any(l => l.Kind == kind); }
+    internal bool NeedsRepair(string kind) { return Missing.Overlaps(Installer.RequiredFiles(kind)); }
+    internal SetupSnapshot ForSave(bool redirect) {
+        // Hidden checkboxes keep their own selections through errors and retries.
+        var copy=(SetupSnapshot)MemberwiseClone();
+        copy.Options=Options.Where(o=>redirect && o.Selected).ToList();
+        return copy;
+    }
 }
 
 internal sealed class InstallProblem : Exception {
@@ -45,10 +54,11 @@ internal sealed class Installer {
     internal const string LauncherFile = DesktopLinks.LauncherFile;
     internal const string TrayFile = "Codex Predictions Tray.exe";
     internal const string SetupFile = "Codex Predictions Setup.exe";
-    internal static readonly string[] Files = {
-        LauncherFile, TrayFile, SetupFile, "LICENSE", "START.md", @"app\node.exe", @"app\NODE-LICENSE.txt",
-        @"app\archive.mjs", @"app\preview.mjs", @"app\companion.mjs", @"app\attach.mjs", @"app\dist\archive.js"
-    };
+    static readonly string[] CodexFiles = new[]{LauncherFile}.Concat(Launcher.RuntimeFiles.Select(f=>Path.Combine("app",f))).ToArray();
+    static readonly string[] TrayFiles = { TrayFile, SetupFile };
+    internal static readonly string[] Files = CodexFiles.Concat(TrayFiles)
+        .Concat(new[]{"LICENSE","START.md",@"app\NODE-LICENSE.txt"}).ToArray();
+    internal static IEnumerable<string> RequiredFiles(string kind) { return kind=="tray" ? TrayFiles : CodexFiles; }
     internal readonly string Root, Source, Desktop, Startup, Official, VersionText;
     internal readonly Dictionary<string,string> Expected;
     internal readonly Func<SignInStatus> LoginProbe;
@@ -170,25 +180,45 @@ internal sealed class Installer {
         Validate(state);
         return state;
     }
-    // A user can remove our generated shortcuts outside Setup. Only forget a
-    // definite deletion. A redirected original, an inaccessible file or a
-    // replacement still needs the normal ownership and backup checks.
-    InstalledState CurrentState() {
-        var state=Load();
-        state.Links.RemoveAll(link=>{
-            if(link.Kind=="redirect")return false;
-            try { File.GetAttributes(link.Path); }
-            catch(FileNotFoundException) { return true; }
-            catch(IOException) {}
-            catch(UnauthorizedAccessException) {}
-            return false;
-        });
-        return state;
+    string GeneratedPath(string kind) {
+        return Path.Combine(kind=="desktop" ? Desktop : Startup,kind=="tray" ? DesktopLinks.TrayName : DesktopLinks.Name);
+    }
+    // Only forget a definite deletion. Keep an occupied or unreadable entry in
+    // the ownership ledger, but never report it as a working managed shortcut.
+    void InspectLink(SetupSnapshot s,string kind) {
+        string dir=kind=="desktop" ? Desktop : Startup;
+        if(String.IsNullOrEmpty(dir)) { s.Blocked.Add(kind); return; }
+        string path=GeneratedPath(kind);
+        var link=s.State.Links.Find(l=>l.Kind==kind);
+        try {
+            File.GetAttributes(path);
+            if(link!=null && Fingerprint(path)==link.After) return;
+        } catch(FileNotFoundException) {
+            if(link!=null)s.State.Links.Remove(link);
+            return;
+        } catch(IOException) {} catch(UnauthorizedAccessException) {} catch(InstallProblem) {} catch(InvalidDataException) {}
+        s.Blocked.Add(kind);
+    }
+    SetupSnapshot ReadSnapshot() {
+        SafePath(Root);
+        var s=new SetupSnapshot {Stamp=Fingerprint(StatePath),State=Load(),Pending=Fingerprint(Pending)!=null};
+        foreach(string kind in new[]{"desktop","login","tray"}) InspectLink(s,kind);
+        // Status is read whenever a menu opens. Never hash the runtime here.
+        foreach(string file in s.State.Files.Keys)
+            if(!File.Exists(Path.Combine(Current,file))) s.Missing.Add(file);
+        return s;
+    }
+    SetupSnapshot Reviewed(SetupSnapshot shown) {
+        var live=ReadSnapshot();
+        if(live.Pending || live.Stamp!=shown.Stamp || !live.Blocked.SetEquals(shown.Blocked) ||
+            !live.State.Links.Select(l=>l.Path).SequenceEqual(shown.State.Links.Select(l=>l.Path),CI))
+            throw new InstallProblem("Settings or shortcuts changed. Review the refreshed choices before saving.",
+                "设置或快捷方式已变化，请核对刷新后的选项再保存。",true);
+        return live;
     }
     internal SetupSnapshot Inspect(bool discoverDesktop = true) {
-        SafePath(Root);
-        var s = new SetupSnapshot { Stamp = Fingerprint(StatePath), State = CurrentState(),
-            Login = LoginProbe(), Pending = Fingerprint(Pending) != null };
+        var s=ReadSnapshot();
+        s.Login=LoginProbe();
         foreach (var a in s.State.Links.Where(x => x.Kind == "redirect"))
             s.Options.Add(new EntryChoice {Kind=a.Kind,Path=a.Path,Selected=true,Original=a.After,Target=Exe});
         if (discoverDesktop && !String.IsNullOrEmpty(Desktop) && Directory.Exists(Desktop)) {
@@ -210,14 +240,14 @@ internal sealed class Installer {
         return state.Version==VersionText && state.Files.Count==Expected.Count &&
             Expected.All(p=>state.Files.ContainsKey(p.Key) && state.Files[p.Key]==p.Value);
     }
+    static void VerifyFile(string path,string hash) {
+        SafePath(path);
+        Require(File.Exists(path) && hash==Digest(path),
+            "File missing or changed: " + path, "文件缺失或已改变 " + path);
+    }
     internal static void VerifyFiles(string dir, Dictionary<string,string> hashes, bool exact) {
         CheckManifest(hashes);
-        foreach (string f in hashes.Keys) {
-            string path = Path.Combine(dir,f);
-            SafePath(path);
-            Require(hashes.ContainsKey(f) && File.Exists(path) && hashes[f] == Digest(path),
-                "File missing or changed: " + path, "文件缺失或已改变 " + path);
-        }
+        foreach (var file in hashes) VerifyFile(Path.Combine(dir,file.Key),file.Value);
         if (exact) {
             foreach (string sub in new[] { "", "app", @"app\dist" }) {
                 foreach (string item in Directory.GetFileSystemEntries(Path.Combine(dir,sub))) {
@@ -228,6 +258,34 @@ internal sealed class Installer {
                 }
             }
         }
+    }
+    internal void Repair(SetupSnapshot snapshot) {
+        WithLock(delegate {
+            var live=Reviewed(snapshot);
+            Require(!InPlace && Matches(live.State),
+                "Run Setup from the original, fully extracted package to restore missing files.",
+                "请从原安装包完整解压后的目录打开设置，补齐缺失文件。");
+            Require(live.Missing.SetEquals(snapshot.Missing),
+                "The missing files have changed. Review the installation again.","缺失文件已变化，请重新核对。");
+            VerifyFiles(Source,Expected,false);
+            foreach (var file in Expected)
+                if(!live.Missing.Contains(file.Key))VerifyFile(Path.Combine(Current,file.Key),file.Value);
+            // Repair never swaps the tree or rewrites settings. Each verified
+            // addition is atomic, so an interruption leaves a smaller repair.
+            foreach(string file in live.Missing) {
+                string dest=Path.Combine(Current,file);
+                SafePath(dest);
+                Directory.CreateDirectory(Path.GetDirectoryName(dest));
+                string temp=Path.Combine(Root,Guid.NewGuid().ToString("N")+".tmp");
+                File.Copy(Path.Combine(Source,file),temp);
+                try {
+                    VerifyFile(temp,Expected[file]);
+                    SafePath(dest);
+                    File.Move(temp,dest);
+                } finally { if(File.Exists(temp)) File.Delete(temp); }
+                Checkpoint("repair");
+            }
+        });
     }
     void RemoveOwned(string dir, Dictionary<string,string> hashes) {
         if (!Directory.Exists(dir)) return;
@@ -261,8 +319,11 @@ internal sealed class Installer {
     }
     // Changes use the exact byte snapshots recorded before the transaction.
     // Do not recreate a user-deleted shortcut or overwrite somebody else's file.
-    void ChangeLinks(InstalledState from, InstalledState to, bool rollback) {
+    void ChangeLinks(InstalledState from, InstalledState to, bool rollback, HashSet<string> written) {
         foreach (string path in from.Links.Concat(to.Links).Select(x=>x.Path).Distinct(CI)) {
+            // A live rollback knows which writes finished. A restarted recovery
+            // has only the journal and must verify the recorded snapshots.
+            if (rollback && written!=null && !written.Contains(path)) continue;
             var old = from.Links.Find(x=>CI.Equals(x.Path,path));
             var next = to.Links.Find(x=>CI.Equals(x.Path,path));
             string expected = old != null ? old.After : next.Before;
@@ -271,13 +332,14 @@ internal sealed class Installer {
             if (rollback && Fingerprint(path) == replacement) continue;
             VerifyImage(replacement);
             Write(path, replacement == null ? null : File.ReadAllBytes(ImagePath(replacement)), expected);
+            if (!rollback) written.Add(path);
             if (Fingerprint(path) != replacement) throw new IOException(path);
             if (!rollback) Checkpoint("link");
         }
     }
     string Stage(InstallJournal j) { return Path.Combine(Root,"new-"+j.Id); }
     string Old(InstallJournal j) { return Path.Combine(Root,"old-"+j.Id); }
-    void Finish(InstallJournal j, bool committed) {
+    void Finish(InstallJournal j, bool committed, HashSet<string> written=null) {
         if (!committed) {
             if (j.Swap) {
                 // Verify both sides before changing either tree. A rollback
@@ -293,7 +355,7 @@ internal sealed class Installer {
                     if (j.Previous.Version != null) Directory.Move(Old(j),Current);
                 }
             }
-            ChangeLinks(j.Next,j.Previous,true);
+            ChangeLinks(j.Next,j.Previous,true,written);
         }
         File.Delete(Pending);
         // An antivirus scanner or other open handle can delay cleanup. Never
@@ -334,22 +396,20 @@ internal sealed class Installer {
     internal void Apply(SetupSnapshot snapshot, bool desktop, bool login, bool tray, bool remove, bool checkedOther) {
         WithLock(delegate {
             CleanupLeft = null;
-            SafePath(Root);
-            var before = CurrentState();
-            if (Fingerprint(Pending)!=null || snapshot.Stamp!=Fingerprint(StatePath) ||
-                !before.Links.Select(l=>l.Path).SequenceEqual(snapshot.State.Links.Select(l=>l.Path),CI))
-                throw new InstallProblem("Settings or shortcuts changed. Review the refreshed choices before saving.",
-                    "设置或快捷方式已变化，请核对刷新后的选项再保存。",true);
+            var live=Reviewed(snapshot);
+            var before=live.State;
             var after = new InstalledState { Transaction=Guid.NewGuid().ToString("N") };
             var wanted = new List<EntryChoice>();
             if (!remove) {
-                if (desktop) wanted.Add(new EntryChoice {Kind="desktop",Path=Path.Combine(Desktop,DesktopLinks.Name)});
-                if (login) wanted.Add(new EntryChoice {Kind="login",Path=Path.Combine(Startup,DesktopLinks.Name)});
-                if (tray) wanted.Add(new EntryChoice {Kind="tray",Path=Path.Combine(Startup,DesktopLinks.TrayName)});
+                if (desktop) wanted.Add(new EntryChoice {Kind="desktop",Path=GeneratedPath("desktop")});
+                if (login) wanted.Add(new EntryChoice {Kind="login",Path=GeneratedPath("login")});
+                if (tray) wanted.Add(new EntryChoice {Kind="tray",Path=GeneratedPath("tray")});
                 wanted.AddRange(snapshot.Options.Where(c=>c.Selected));
+                Require(!wanted.Any(c=>live.Blocked.Contains(c.Kind)),
+                    "An existing shortcut needs review. It was left untouched.","同名快捷方式已被占用或无法核对，已保留原件。");
                 Require(wanted.Count != 0 || before.Version != null,
                     "Choose at least one option or use the portable launcher.", "请至少选择一项，或直接使用便携入口。");
-                if (login && !snapshot.Has("login")) {
+                if (login && !live.Has("login")) {
                     var signals = LoginProbe();
                     Require(!signals.Official,"Turn off ChatGPT in Startup apps and refresh.",
                         "请先在启动应用中关闭原版 ChatGPT，再刷新。");
@@ -382,10 +442,20 @@ internal sealed class Installer {
                     }
                 }
                 if (!remove) VerifyFiles(Source,Expected,false);
+            } else if(!remove) {
+                // Check payloads only when adding an entry. Turning a broken
+                // entry off never depends on the health of its target.
+                var added=wanted.Where(c=>!before.Links.Any(l=>CI.Equals(l.Path,c.Path)));
+                foreach(string file in added.SelectMany(c=>RequiredFiles(c.Kind)).Distinct())
+                    VerifyFile(Path.Combine(Current,file),Expected[file]);
             }
             // An unrelated, externally changed desktop icon must not trap
             // the user into keeping a sign-in link. Swaps affect every entry.
             foreach (var l in before.Links) {
+                if (!swap && live.Blocked.Contains(l.Kind)) {
+                    after.Links.Add(l);
+                    continue;
+                }
                 if (!swap && wanted.Any(c=>c.Kind==l.Kind && CI.Equals(c.Path,l.Path))) continue;
                 Require(Fingerprint(l.Path) == l.After, "Shortcut changed or missing. Original preserved: " + l.Path,
                     "快捷方式已更改或被删除，保留现场 " + l.Path);
@@ -419,17 +489,18 @@ internal sealed class Installer {
                 }
                 VerifyFiles(Stage(j),Expected,true);
             }
+            var written=new HashSet<string>(CI);
             Write(Pending,Encode(j),null);
             try {
                 if (swap && before.Version != null) Directory.Move(Current,Old(j));
                 Checkpoint("old");
                 if (swap && !remove) Directory.Move(Stage(j),Current);
                 Checkpoint("new");
-                ChangeLinks(before,after,false);
+                ChangeLinks(before,after,false,written);
                 Checkpoint("commit");
                 Write(StatePath,Encode(after),snapshot.Stamp);
             } catch {
-                Finish(j,false);
+                Finish(j,false,written);
                 throw;
             }
             Finish(j,true);

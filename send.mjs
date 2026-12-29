@@ -13,12 +13,12 @@ function nativeSend(box,doc,win){
   return candidates.length===1?candidates[0]:null;
 }
 
-export function submitInserted(editor,controller,expected,stillCurrent){
+export function submitInserted(editor,controller,expected,stillCurrent,isCopy){
   const doc=editor.ownerDocument,win=doc.defaultView,view=controller.view;
   const box=editor.closest('[class*="ComposerLayoutRoot-"]');
   if(!box)return 'unsent';
   return new Promise(resolve=>{
-    let frame,timer,done=false;
+    let frame,timer,done=false,invoked=false;
     const start=win.performance.now();
     const events=['pointerdown','keydown','beforeinput','compositionstart','pagehide'];
     function finish(status){
@@ -31,6 +31,7 @@ export function submitInserted(editor,controller,expected,stillCurrent){
       resolve(status);
     }
     function cancel(event){
+      if(invoked||event&&isCopy?.(event))return;
       // A second press on the already locked action cannot start another
       // send and should not cancel the first one before its next frame.
       if(event?.type==='pointerdown'&&event.composedPath().some(node=>
@@ -53,8 +54,11 @@ export function submitInserted(editor,controller,expected,stillCurrent){
         }
         // One native click is the end of our responsibility. Delivery and any
         // host confirmation flow remain with the app.
-        button.click();
-        finish('submitted');
+        // Native confirmation UI can synchronously move focus. Once the
+        // click begins, reporting "not sent" would invite a duplicate.
+        invoked=true;
+        try{button.click();finish('submitted')}
+        catch{finish('unknown')}
       }catch{cancel()}
     }
     for(const name of events)win.addEventListener(name,cancel,true);

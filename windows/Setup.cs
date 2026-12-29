@@ -52,6 +52,7 @@ internal sealed class SetupView {
         B("StartupApps").Click+=(s,e)=>Navigate("ms-settings:startupapps");
         B("Folder").Click+=(s,e)=>{ if (Directory.Exists(app.Current)) Navigate(app.Current); };
         B("Rescan").Click+=(s,e)=>RefreshLogin();
+        B("Repair").Click+=(s,e)=>Save(false,true);
         B("Check").Click+=(s,e)=>CheckUpdates();
         B("View").Click+=(s,e)=>Navigate(news!=null?news.Link:ReleaseCheck.Releases);
         B("Apply").Click+=(s,e)=>Save(false);
@@ -71,7 +72,9 @@ internal sealed class SetupView {
         // edits only on unchanged choices and always require a new Save click.
         foreach (var key in new[]{"Desktop","Login","Tray"}) {
             string kind=key.ToLowerInvariant();
-            if (!keep || prior.Has(kind)!=Snapshot.Has(kind)) Box(key).IsChecked=Snapshot.Has(kind);
+            bool selected=Snapshot.Has(kind);
+            Box(key).IsEnabled=!Snapshot.Blocked.Contains(kind) && (selected || !Snapshot.NeedsRepair(kind));
+            if (!keep || !Box(key).IsEnabled || prior.Has(kind)!=selected) Box(key).IsChecked=selected;
         }
         if (keep && prior.Options.Count==Snapshot.Options.Count &&
             Snapshot.Options.Zip(prior.Options,(a,b)=>DesktopLinks.Same(a.Path,b.Path) &&
@@ -81,6 +84,7 @@ internal sealed class SetupView {
         Box("Confirmed").IsChecked=false;
         editing=false;
         retry=false;
+        Status("",false);
         Labels();
     }
     void Labels() {
@@ -100,6 +104,18 @@ internal sealed class SetupView {
         B("Cancel").Content=T("Close","关闭");
         B("Remove").Content=app.InPlace ? T("Restore shortcuts","恢复快捷方式") : T("Restore and remove","恢复并卸载");
         Show("Remove",installed!=null && !Snapshot.Pending);
+        bool missing=Snapshot.Missing.Count>0 && !Snapshot.Pending;
+        bool repairable=missing && !app.InPlace && app.Matches(Snapshot.State);
+        Show("RepairBox",missing);
+        Show("Repair",repairable);
+        B("Repair").IsEnabled=repairable;
+        B("Repair").Content=T("Restore missing files","补齐缺失文件");
+        Text("RepairHint",repairable ?
+            T("Installation files are missing. Restore only the absent files from this package. Your choices will stay unchanged.",
+              "安装文件有缺失，可从这个包补齐。保留现有文件和入口选择。") :
+            T("Files are missing. Run Setup from the exact original package to restore them before upgrading or removing.",
+              "安装文件有缺失。请用原安装包中的设置程序补齐，再升级或卸载。"));
+        Get<TextBlock>("RepairHint").ToolTip=String.Join("\n",Snapshot.Missing);
         Text("Heading",upgrading ? T("Upgrade","升级")+"  v"+installed+"  →  v"+app.VersionText :
             replacing ? T("Update installed build","更新已安装的构建") : T("Launch settings","启动设置"));
         Text("Intro",installed==null ?
@@ -116,11 +132,17 @@ internal sealed class SetupView {
             T("Select the links to back up and redirect. Uncheck to restore the originals.",
               "勾选要备份并接管的入口，取消勾选可还原原件。"));
         Box("Login").Content=T("Start Codex with predictions when I sign in","登录后自动启动带预测的 Codex");
-        Text("LoginHint",T("The prediction launcher starts Codex on the next Windows sign-in. It never closes an open window.",
-            "下次登录 Windows 时通过预测入口启动 Codex。不会强制关闭已经打开的窗口。"));
+        Text("LoginHint",Snapshot.NeedsRepair("login") ?
+            T("Restore missing launcher files before enabling this entry. You can still turn it off.",
+              "请先补齐预测启动器所需文件。已经开启的自启项仍可关闭。") :
+            T("Starts Codex with predictions at Windows sign-in. It never closes an open window.",
+              "登录 Windows 时通过预测入口启动 Codex。不会强制关闭已经打开的窗口。"));
         Box("Tray").Content=T("Run the prediction tray when I sign in","登录 Windows 时自动启动预测托盘");
-        Text("TrayHint",T("Keep the status and startup switches in the notification area. This can run without opening Codex.",
-            "在通知区域保留状态和自启开关。它可以独立运行，不会自动打开 Codex。"));
+        Text("TrayHint",Snapshot.NeedsRepair("tray") ?
+            T("Restore missing tray files before enabling this entry. You can still turn it off.",
+              "请先补齐托盘所需文件。已经开启的自启项仍可关闭。") :
+            T("Keep the status and startup switches in the notification area. This can run without opening Codex.",
+              "在通知区域保留状态和自启开关。它可以独立运行，不会自动打开 Codex。"));
         Box("Confirmed").Content=T("I checked that other launchers are off.","我已确认其他启动入口已关闭。");
         Text("Location",T("Fixed install location","固定安装位置"));
         Text("Destination",app.Current);
@@ -146,9 +168,8 @@ internal sealed class SetupView {
         Refresh();
     }
     void RefreshLogin() {
-        Snapshot.Login=app.LoginProbe();
-        Box("Confirmed").IsChecked=false;
-        Refresh();
+        try { Load(true); }
+        catch(Exception e) { Status(T("Could not refresh. ","刷新失败。")+e.Message,true); }
     }
     void OptionChanged(object sender,RoutedEventArgs e) {
         if (editing) return;
@@ -165,7 +186,7 @@ internal sealed class SetupView {
         bool adding=On("Login") && !Snapshot.Has("login");
         bool problem=login.Conflict || login.Unknown || login.OwnDisabled;
         Show("Candidates",On("Redirect"));
-        Show("Conflict",(On("Login") && problem) || (On("Tray") && login.TrayDisabled));
+        Show("Conflict",Snapshot.Blocked.Count!=0 || (On("Login") && problem) || (On("Tray") && login.TrayDisabled));
         Show("Confirmed",adding && !login.Conflict && login.Unknown);
         string text=login.Official ?
             T("The official app starts at sign-in. Turn off ChatGPT in Startup apps, then check again. The original takes priority.",
@@ -179,6 +200,12 @@ internal sealed class SetupView {
         if(!On("Login")) text="";
         if(On("Tray") && login.TrayDisabled) text+=" "+T("Windows disabled the prediction tray. Enable it in Startup apps.",
             "Windows 已禁用预测托盘，请在系统启动应用中重新开启。");
+        if(Snapshot.Blocked.Count!=0) {
+            var names=Snapshot.Blocked.Select(k=>k=="tray" ? T("Tray","托盘自启") :
+                k=="login" ? T("Codex sign-in","Codex 自启") : T("Desktop","桌面入口"));
+            text+=" "+String.Join(" / ",names)+T(" shortcut occupied or unreadable. Review it, then check again.",
+                "的快捷方式被占用或无法核对。请检查同名文件后重新检测。");
+        }
         Text("Warning",text.Trim());
         bool hasSelection=On("Desktop") || On("Login") || On("Tray") || On("Redirect");
         bool valid=(!On("Redirect") || Snapshot.Options.Any(o=>o.Selected)) &&
@@ -235,7 +262,7 @@ internal sealed class SetupView {
         worker.IsBackground=true;
         worker.Start();
     }
-    void Save(bool remove) {
+    void Save(bool remove,bool repair=false) {
         if (Busy) return;
         if (remove && !Confirm(app.InPlace ?
             T("Restore original shortcuts and turn off managed entries? To remove the installed files, run Setup from the extracted ZIP.",
@@ -244,21 +271,23 @@ internal sealed class SetupView {
               "卸载固定目录中的程序、移除本工具的快捷方式并恢复原件？本地历史会保留。"))) return;
         bool recover=Snapshot.Pending;
         bool desktop=!remove && On("Desktop"), login=!remove && On("Login"), tray=!remove && On("Tray"), confirmed=On("Confirmed");
-        if (!On("Redirect") || remove) foreach (var c in Snapshot.Options) c.Selected=false;
+        var request=Snapshot.ForSave(!remove && On("Redirect"));
         Busy=true;
         Root.IsEnabled=false;
-        Status(T("Checking files and applying your choices…","正在校验文件并应用设置…"),false);
+        Status(repair ? T("Checking and restoring missing files…","正在校验并补齐缺失文件…") :
+            T("Checking files and applying your choices…","正在校验文件并应用设置…"),false);
         var worker=new Thread(delegate() {
             Exception problem=null;
             try {
                 if (recover) app.Recover();
-                else app.Apply(Snapshot,desktop,login,tray,remove && !app.InPlace,confirmed);
+                else if(repair) app.Repair(request);
+                else app.Apply(request,desktop,login,tray,remove && !app.InPlace,confirmed);
             } catch (Exception e) { problem=e; }
             Root.Dispatcher.BeginInvoke(new Action(delegate {
                 Busy=false; Root.IsEnabled=true;
                 var known=problem as InstallProblem;
                 try {
-                    if (known!=null && known.Reload) {
+                    if (repair || (known!=null && known.Reload)) {
                         Load(!remove);
                         // A recovery or newer installation needs its own instructions.
                         if (!Get<Border>("Options").IsEnabled) return;
@@ -278,10 +307,14 @@ internal sealed class SetupView {
                     return;
                 }
                 string msg=recover ? T("Recovery complete. Review the settings.","恢复完成，请检查设置。") :
+                    repair ? T("Missing files restored. Entry choices are unchanged.","缺失文件已补齐，入口选择未更改。") :
                     remove ? (app.InPlace ? T("Original shortcuts restored.","已还原原有快捷方式。") :
                         T("Removed. Your history is unchanged.","已卸载，本地历史未更改。")) :
-                    T("Saved. Startup changes apply at your next Windows sign-in.","已保存，自启设置将在下次登录 Windows 时生效。");
-                if(app.CleanupLeft!=null) msg+=" "+T("Files still in use: ","仍有文件占用 ")+app.CleanupLeft;
+                    Snapshot.Missing.Count>0 ? T("Settings saved. Installation files are still missing.","已保存入口设置，仍有安装文件缺失。") :
+                    (login && Snapshot.Login.OwnDisabled || tray && Snapshot.Login.TrayDisabled) ?
+                        T("Saved. Windows still disables a selected entry.","已保存。Windows 仍禁用了选中的启动项。") :
+                    T("Settings saved.","设置已保存。");
+                if(!repair && app.CleanupLeft!=null) msg+=" "+T("Files still in use: ","仍有文件占用 ")+app.CleanupLeft;
                 Status(msg,false);
             }));
         });
@@ -297,10 +330,11 @@ internal static class Setup {
         try {
             if(command!="status") {
                 int result=ApplyPanelStartup(app,"codex-"+command);
-                if(result!=0) return result;
+                if(result!=0) return result==5 ? 4 : result;
             }
             var snapshot=app.Inspect(false);
             if(!app.Matches(snapshot.State) || snapshot.Pending) return 2;
+            if(snapshot.Blocked.Contains("login"))return 4;
             return snapshot.Has("login") ? 0 : 1;
         } catch { return 4; }
     }
@@ -317,6 +351,8 @@ internal static class Setup {
         return new JavaScriptSerializer().Serialize(new {
             available, installed=snapshot.State.Version!=null, pending=snapshot.Pending,
             tray=snapshot.Has("tray"), startup=snapshot.Has("login"),
+            startupBlocked=snapshot.Blocked.Contains("login"), trayBlocked=snapshot.Blocked.Contains("tray"),
+            startupRepair=snapshot.NeedsRepair("login"), trayRepair=snapshot.NeedsRepair("tray"),
             official=login.Official, other=login.Other, unknown=login.Unknown,
             ownDisabled=login.OwnDisabled, trayDisabled=login.TrayDisabled,
             running, companion, runtimeUnknown
@@ -340,6 +376,9 @@ internal static class Setup {
                 case "codex-off": startup=false; break;
                 default: return 4;
             }
+            // A local entry problem does not make the other switch unavailable.
+            string kind=command.StartsWith("tray-") ? "tray" : "login";
+            if(snapshot.Blocked.Contains(kind) || (command.EndsWith("-on") && snapshot.NeedsRepair(kind)))return 5;
             if(tray==snapshot.Has("tray") && startup==snapshot.Has("login")) return 0;
             if(startup && !snapshot.Has("login") && (login.Conflict || login.Unknown)) return 3;
             app.Apply(snapshot,snapshot.Has("desktop"),startup,tray,false,false);

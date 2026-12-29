@@ -33,6 +33,8 @@ Click the copy icon for the whole prediction, or drag to select a phrase and pre
 
 Only choose a send option if you want a click to start a real turn. Review the full prediction first. Selecting text affects copying only. If delivery is uncertain, check the conversation before trying again.
 
+In development builds, **Use draft** returns you to text already inserted. **Re-enable** only resets the button after an uncertain submission. Neither action sends a message.
+
 After a full quit, use this launcher for the panel or the official Start menu entry for the regular app.
 
 ## Windows startup
@@ -80,6 +82,8 @@ Hiding the panel keeps your recording preference unchanged. Under **Settings →
 
 The launcher stores the first saved prediction per turn, its timestamp, settings and hashed account, user, host, chat and turn identifiers in `%LOCALAPPDATA%\CodexPredictionArchive\prediction-archive.sqlite`. Keep this database and its sidecar files private. The companion does not save drafts, credentials or chat transcripts. Codex maintains its own cache.
 
+In development builds, clearing or expiring the latest saved prediction leaves a hashed marker for that account and chat. This keeps the same cached result from reappearing in history. The marker contains no text or timestamp and is removed when a new prediction is saved in that chat.
+
 </details>
 
 [Tests and manual modes](docs/development.md) · [Build for Windows](windows/BUILD.md) · [Report an issue using sample text](https://github.com/wzhs-114/codex-prediction-archive/issues)
@@ -124,6 +128,8 @@ Community link · [LINUX DO](https://linux.do/)
 | **只发预测** | 单独提交显示的预测，保留草稿和附件。对话运行时不可用。 |
 
 选区只影响复制。点击发送前请核对完整内容，这会发起真实请求。如果显示「请核对」，先检查对话再决定是否重试。
+
+开发版中，点「用原发送键」会回到已插入预测的草稿，点「点此恢复」只恢复按钮。两者都不会发送消息。
 
 完全退出后，想用预测面板就从这个入口启动，想用原版就从开始菜单打开官方应用。
 
@@ -171,6 +177,8 @@ Windows 完整版包含以下三个程序。v0.4.0 之前的版本仅支持便�
 <summary>电脑上会保存哪些内容？</summary>
 
 启动器使用 `%LOCALAPPDATA%\CodexPredictionArchive\prediction-archive.sqlite`。数据库保存每轮首次收录的预测、时间、设置，以及经过哈希处理的账号、用户、宿主、对话和回合标识。请勿分享数据库及其附属文件。工具不保存草稿、凭据或完整聊天记录。Codex 自身的缓存单独管理。
+
+开发版清空或到期删除最新记录时，会为这个账号下的这条对话留一份哈希标记，避免同一回合的相同缓存重新写回历史。标记不含原文和时间，在这条对话下次成功保存新预测时移除。
 
 </details>
 

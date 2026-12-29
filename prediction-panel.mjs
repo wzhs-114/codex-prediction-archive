@@ -21,7 +21,12 @@ const messages = {
     empty:'No prediction yet',emptyPrevious:'No previous prediction',
     back:'Back',expand:'Show more',collapse:'Show less',
     copyPart:'Copy part',copy:{idle:'Copy',busy:'Copying…',success:'Copied',error:'Copy failed'},
-    insert:{sending:'Sending…',submitted:'Requested',unsent:'Not sent',unknown:'Check chat',idle:'Insert',success:'Inserted',error:'Unavailable',composing:'Finish IME',caret:'Set cursor'},
+    insert:{sending:'Sending…',submitted:'Requested',unsent:'Not sent',unknown:'Check chat\nRe-enable',
+      inDraft:'Not sent\nUse draft ↑',checkDraft:'Inserted\nCheck chat',
+      idle:'Insert',success:'Inserted',error:'Unavailable',composing:'Finish IME',caret:'Set cursor'},
+    review:{unknown:'Check the conversation first. Click here to re-enable the button without sending.',
+      inDraft:'Inserted, not sent. Click here to return to your draft. Review it and use the send button in the editor.',
+      checkDraft:'Inserted. Check the conversation before sending again. Click here to return to your draft.'},
     insertHint:'Insert at the cursor without sending. Ctrl+Z to undo.',
     saved:'Local history',days:'Keep for',duration:n=>n===1?'1 day':n+' days',
     startup:'Codex at sign-in',startupOn:'On · Turn off',startupOff:'Off · Turn on',
@@ -32,6 +37,9 @@ const messages = {
     startupSaved:'Saved for your next Windows sign-in.',startupUpgrade:'Build mismatch. Review the installed copy in Setup.',
     startupRecovery:'Recover the previous change in Setup.',startupReview:'Check other sign-in entries in Setup.',
     startupDisabled:'Windows has disabled Codex startup.',trayDisabled:'Windows has disabled tray startup.',
+    blocked:'Check shortcut',repair:'Repair needed',
+    startupBlocked:'Check the Codex shortcut in Windows Startup apps.',trayBlocked:'Check the tray shortcut in Windows Startup apps.',
+    startupRepair:'Open Setup to repair the Codex launcher.',trayRepair:'Open Setup to repair the tray app.',
     on:'On · Turn off',off:'Off · Turn on',unknown:'Unknown',sync:'Saving…',
     clear:'Clear this chat',confirm:'Confirm clear',cleared:'History cleared for this chat',
     unavailable:'History is unavailable in preview mode.',
@@ -52,7 +60,12 @@ const messages = {
     empty:'暂未收到本轮预测',emptyPrevious:'暂无上轮预测',
     back:'返回',expand:'展开全文',collapse:'收起全文',
     copyPart:'复制选中',copy:{idle:'复制',busy:'复制中',success:'已复制',error:'复制失败'},
-    insert:{sending:'提交中',submitted:'已提交',unsent:'未发送',unknown:'请核对',idle:'输入',success:'已输入',error:'暂不可用',composing:'请先选字',caret:'先点光标'},
+    insert:{sending:'提交中',submitted:'已提交',unsent:'未发送',unknown:'请核对\n点此恢复',
+      inDraft:'已输入未发送\n用原发送键',checkDraft:'已输入\n请核对会话',
+      idle:'输入',success:'已输入',error:'暂不可用',composing:'请先选字',caret:'先点光标'},
+    review:{unknown:'请先核对会话。点击这里只恢复按钮，不会发送。',
+      inDraft:'预测已输入，未发送。点击这里回到草稿，核对后请用输入框内的发送按钮。',
+      checkDraft:'预测已输入，请核对会话，避免重复发送。点击这里只回到草稿。'},
     insertHint:'在光标处输入，不发送。按 Ctrl+Z 可撤销。',
     saved:'本地历史',days:'保留',duration:n=>n+' 天',
     startup:'登录后启动 Codex',startupOn:'已开启 · 关闭',startupOff:'已关闭 · 开启',
@@ -63,6 +76,9 @@ const messages = {
     startupSaved:'已保存，下次登录 Windows 时生效',startupUpgrade:'安装版本不同，请打开启动设置核对',
     startupRecovery:'请在启动设置中恢复上次操作',startupReview:'请在启动设置中核对其他自启入口',
     startupDisabled:'Windows 已禁用 Codex 自启',trayDisabled:'Windows 已禁用预测托盘自启',
+    blocked:'核对快捷方式',repair:'需修复',
+    startupBlocked:'请在 Windows 启动应用中核对 Codex 快捷方式',trayBlocked:'请在 Windows 启动应用中核对托盘快捷方式',
+    startupRepair:'请打开启动设置修复 Codex 启动器',trayRepair:'请打开启动设置修复预测托盘',
     on:'已开启 · 关闭',off:'已关闭 · 开启',unknown:'状态未知',sync:'同步中…',
     clear:'清空本线程',confirm:'确认清空',cleared:'本线程历史已清空',
     unavailable:'一次性预览未连接历史库',failure:'历史不可用，请检查本地连接',
@@ -281,6 +297,7 @@ const styles = `
   .copy:disabled { background: var(--hover); color: var(--soft); cursor: default; }
   .copy:is([data-status=error],[data-status=composing],[data-status=caret]) { background: var(--hover); color: var(--error); }
   .copy[data-status=busy] { cursor: progress; }
+  .surface[data-dock] .reader .foot .copy[data-review] span {color:inherit;white-space:pre;font-size:10px;line-height:12px}
   button:active:enabled { background: var(--wash); }
   [data-content], .empty { flex: 1; min-height: 0; }
   [data-content] {
@@ -537,7 +554,7 @@ export function mountPanel(options) {
   insertButton.className='copy';
   const insertIcon=icon(insertButton,'insert',15);
   const insertLabel=element(insertButton,'span');
-  let armed=false,insertStatus='idle';
+  let armed,spaceRequest,receipt,insertTimer;
   const live=element(surface,'span',{class:'live',role:'status','aria-atomic':'true'});
 
   let storage;
@@ -585,7 +602,7 @@ export function mountPanel(options) {
   let page='current', returnTo='current', original=null, detail=null, pinned=null;
   let older=false, readerScroll=null;
   let config=null, confirmClear=false, pendingAction=null, notice='', revision=0;
-  let timer, destroyed=false, watching=false, full=false, drag, selection;
+  let copyTimer, destroyed=false, watching=false, full=false, drag, selection;
   let previewing=false, leaveTimer, midnightTimer;
   const viewport=win.visualViewport;
   let language,t;
@@ -709,14 +726,16 @@ export function mountPanel(options) {
     copyButton.dataset.status=status;
     copyIcon.firstChild.setAttribute('d',paths[status]??paths.copy);
     updateCopyLabel();
-    const result=insertStatus;
+    const mode=deliveryMode(),result=outcome(mode),review=t.review[result];
     insertButton.hidden=!reading||!options.insert;
-    insertButton.disabled=copyButton.disabled||status==='busy'||['sending','submitted','unsent','unknown'].includes(result);
+    insertButton.disabled=copyButton.disabled||status==='busy'||receipt?.status==='sending'||
+      mode!=='draft'&&result!=='idle'&&!review;
     insertButton.dataset.status=result;
+    if(review)insertButton.dataset.review='';else delete insertButton.dataset.review;
     insertButton.setAttribute('title',t.insertHint);
     insertIcon.firstChild.setAttribute('d',paths[result]??paths.insert);
-    const only=(dock&&dock.delivery())==='only',busy=options.running||options.waiting;
-    const sending=only||(dock&&dock.delivery())==='send'&&!busy;
+    const only=mode==='only',busy=options.running||options.waiting;
+    const sending=mode!=='draft';
     const sendAction=only?(language==='zh'?'只发预测':'Send only'):(language==='zh'?'发送':'Send');
     if(dock)insertButton.toggleAttribute('data-only',only);
     if(only){
@@ -727,8 +746,9 @@ export function mountPanel(options) {
       insertButton.title=language==='zh'?'插入预测并发送整个草稿及全部附件':'Insert and send the entire draft with all attachments';
       if(result==='idle')insertIcon.firstChild.setAttribute('d','M10 17V3m-6 6 6-6 6 6');
     }
+    if(review)insertButton.title=review;
     insertLabel.textContent=sending&&result==='idle'?sendAction:t.insert[result];
-    live.textContent=result!=='idle'?t.insert[result]:status==='success'||status==='error'?t.copy[status]:'';
+    live.textContent=review||(result!=='idle'?t.insert[result]:status==='success'||status==='error'?t.copy[status]:'');
     for(const {button,key,value} of choices){
       button.setAttribute('aria-pressed',String((config?.[key]??prefs[key])===value));
       if(key==='days')button.disabled=saving||!config;
@@ -738,11 +758,14 @@ export function mountPanel(options) {
     enabled.disabled=clear.disabled=saving||!config;
     for(const [key,control] of [['startup',startup],['tray',tray]]){
       const known=typeof config?.[key]==='boolean';
-      control.textContent=known?t[key+(config[key]?'On':'Off')]:config?t.unknown:'…';
-      control.disabled=saving||!known||config.available===false;
+      const blocked=config?.[key+'Blocked'];
+      const repair=config?.[key+'Repair']&&!config[key];
+      control.textContent=blocked?t.blocked:repair?t.repair:known?t[key+(config[key]?'On':'Off')]:config?t.unknown:'…';
+      control.disabled=!!(saving||!known||config.available===false||blocked||repair);
     }
     clear.textContent=confirmClear?t.confirm:t.clear;
     const hints=[pendingAction==='tray'||pendingAction==='startup'?'sync':notice,config?.issue,config?.startupDisabled&&'startupDisabled',config?.trayDisabled&&'trayDisabled',
+      ...['startup','tray'].map(k=>config?.[k+'Blocked']?k+'Blocked':config?.[k+'Repair']&&k+'Repair'),
       config?.available!==false&&(config?.conflict?'startupConflict':config?.uncertain&&'startupReview')];
     note.textContent=options.archive?[...new Set(hints.filter(Boolean))].map(k=>t[k]).join(' '):t.unavailable;
     position();
@@ -763,11 +786,10 @@ export function mountPanel(options) {
     if(view==='detail')return detail?.text??'';
     return view==='current'?(pinned??original)?.text??'':'';
   }
-  function setState(next,result='idle'){
+  function setState(next){
     state=next;
-    armed=false;
-    insertStatus=result;
-    win.clearTimeout(timer);
+    armed=spaceRequest=null;
+    win.clearTimeout(copyTimer);
     render();
   }
   function refreshText(){
@@ -784,9 +806,13 @@ export function mountPanel(options) {
       const result=await options.archive(action,value);
       if(destroyed)return;
       notice='';
-      config={...prior,...result};
+      // Opening settings returns a complete snapshot. A save may only echo
+      // the changed preference, so keep unrelated settings on those replies.
+      config=action==='settings'?{...result}:{...prior,...result};
       if(action==='startup'||action==='tray'){
-        if(!result.issue)notice='startupSaved';
+        if(!result.issue&&result[action]===value&&!config[action+'Disabled']&&
+           !config[action+'Blocked']&&!config[action+'Repair']&&
+           !(action==='startup'&&value&&(config.conflict||config.uncertain)))notice='startupSaved';
         else if(result.issue==='startupFailure'&&action==='tray')config.issue='trayFailure';
       }
       if(action==='clear')notice='cleared';
@@ -828,6 +854,7 @@ export function mountPanel(options) {
       historyView={cursor:0,info:element(records,'div',{class:'note',role:'status'}),buttons:[],nav:[],scroll:0};
     }
     const view=historyView;
+    view.pending=id;
     const scroll=restore?view.scroll:records.scrollTop;
     if(restore)records.scrollTop=scroll;
     const focused=view.buttons.indexOf(root.activeElement);
@@ -842,10 +869,20 @@ export function mountPanel(options) {
     try{
       const {rows,more}=await options.archive('list',cursor);
       if(destroyed||id!==revision)return;
+      // An older page can disappear while the reader is open. Only fall
+      // back once the archive confirms that its cursor has no rows left.
+      if(cursor&&!rows.length){
+        if(cursor===view.cursor){
+          clearRecords();
+          return list();
+        }
+        view.scroll=scroll;
+        return list(view.cursor,true);
+      }
       clearRecords();
       const info=element(records,'div',{class:'note',role:'status'});
       const nav=[];
-      historyView={cursor,info,nav,buttons:[],scroll:0};
+      historyView={cursor,info,nav,buttons:[],scroll:restore?scroll:0};
       const navigation=(key,target)=>{
         const button=action(records,key,'',()=>list(target,false,button));
         nav.push(button);
@@ -857,6 +894,7 @@ export function mountPanel(options) {
       const entries=rows.map(row=>({
         row,button:action(records,'record','',()=>{detail=row;show('detail')})
       }));
+      historyView.entries=entries;
       if(entries.length)updateHistoryTimes(entries);
       if(more&&rows.length)navigation('older',rows.at(-1).id);
       historyView.buttons=[...entries.map(e=>e.button),...nav];
@@ -865,6 +903,7 @@ export function mountPanel(options) {
         historyView.buttons[restore?focused:0]?.focus({preventScroll:true});
     }catch{
       if(destroyed||id!==revision)return;
+      view.pending=null;
       records.setAttribute('aria-busy','false');
       historyLabel(view.info,()=>t.failure);
       // Old rows are display-only until the archive authorizes a new page.
@@ -897,46 +936,92 @@ export function mountPanel(options) {
   function textKind(){
     return page==='detail'?'history':pinned?'pinned':'current';
   }
-  // A turn or history page may change while the pointer is held down.
-  insertButton.addEventListener('pointerdown',()=>{armed=true});
+  function deliveryMode(){
+    const mode=dock?dock.delivery():'draft';
+    return mode==='send'&&(options.running||options.waiting)?'draft':mode;
+  }
+  function itemKey(){
+    const row=page==='detail'?detail:page==='current'?(pinned??original):null;
+    if(row?.id!=null)return 'history/'+row.id;
+    return row?.sourceTurnId!=null?'turn/'+row.sourceTurnId:row;
+  }
+  // The clipboard has its own transactions and feedback timer. A copy
+  // cannot release the send lock or consume an outstanding native receipt.
+  function outcome(mode){
+    return receipt?.mode===mode&&receipt.item===itemKey()?receipt.status:'idle';
+  }
+  function clearReceipt(){
+    receipt=null;
+    win.clearTimeout(insertTimer);
+    render();
+  }
+  function editorChanged(){
+    if(receipt?.unchanged&&!receipt.unchanged())clearReceipt();
+  }
+  const editor=options.editor;
+  editor?.addEventListener?.('input',editorChanged);
+  editor?.addEventListener?.('keyup',editorChanged);
+  function press(){
+    return {reader:state,mode:deliveryMode(),status:insertButton.dataset.status};
+  }
+  function samePress(start){
+    return start?.reader===state&&start.mode===deliveryMode()&&start.status===insertButton.dataset.status;
+  }
+  insertButton.addEventListener('pointerdown',()=>{armed=press()});
+  insertButton.addEventListener('pointercancel',()=>{armed=null});
   // Enter activates on press; Space activates on release. Reject repeats
   // and a changed reader, while retaining native accessibility activation.
-  let spaceRequest;
   insertButton.addEventListener('keydown',event=>{
     if(event.key!==' '&&event.key!=='Enter')return;
     if(event.repeat||event.isComposing){event.preventDefault();return}
-    if(event.key===' ')spaceRequest=state;
+    if(event.key===' ')spaceRequest=press();
   });
   insertButton.addEventListener('keyup',event=>{
     if(event.key!==' ')return;
-    if(spaceRequest!==state||event.isComposing)event.preventDefault();
+    if(!samePress(spaceRequest)||event.isComposing)event.preventDefault();
     spaceRequest=null;
   });
   insertButton.addEventListener('blur',()=>{spaceRequest=null});
+  function isCopyKey(event){
+    return event.ctrlKey&&!event.altKey&&!event.shiftKey&&!event.metaKey&&
+      event.key.toLowerCase()==='c'&&!event.isComposing;
+  }
+  function copying(event){
+    return event.type==='pointerdown'&&event.composedPath().includes(copyButton)||
+      event.type==='keydown'&&!!selection&&(event.key==='Control'||isCopyKey(event));
+  }
   async function onInsert(event){
-    if(!event.isTrusted||event.detail>1||(event.detail&&!armed)||
+    if(!event.isTrusted||event.detail>1||(event.detail&&!samePress(armed))||
        !state.open||!state.text||insertButton.hidden||insertButton.disabled||awaitingRetention())return;
-    armed=false;
-    const request=state;
-    let result='error';
-    const mode=(dock&&dock.delivery());
-    const only=mode==='only';
-    if(only&&(options.running||options.waiting))return;
-    const send=only||mode==='send'&&!options.running&&!options.waiting;
-    if(send){
-      insertStatus='sending';
-      win.clearTimeout(timer);
-      render();
+    armed=null;
+    const mode=deliveryMode(),only=mode==='only',send=mode!=='draft';
+    const prior=outcome(mode);
+    // Review actions never submit. An ambiguous independent send needs
+    // a separate, deliberate press after the user checks the conversation.
+    if(prior==='unknown'){clearReceipt();return}
+    if(prior==='inDraft'||prior==='checkDraft'){
+      editor?.focus?.({preventScroll:true});
+      editorChanged();
+      return;
     }
+    if(receipt?.status==='sending'||send&&prior!=='idle')return;
+    if(only&&(options.running||options.waiting))return;
+    const request={mode,item:itemKey(),status:'sending'};
+    const view=revision;
+    receipt=request;
+    win.clearTimeout(insertTimer);
+    if(send)render();
+    let result='error';
     try{
-      const confirm=send?()=>!destroyed&&state===request&&dock.delivery()===mode&&
-        state.open&&insertStatus==='sending'&&!awaitingRetention():null;
-      const value=options.insert(request.text,textKind(),confirm,only);
+      const confirm=send?()=>!destroyed&&receipt===request&&revision===view&&
+        request.item===itemKey()&&mode===deliveryMode()&&state.open&&!awaitingRetention():null;
+      const value=options.insert(state.text,textKind(),confirm,only,copying);
       result=send?await value:value;
     }catch{}
-    if(destroyed||request!==state)return;
-    setState({...state,status:'idle'},result);
-    timer=win.setTimeout(()=>dispatch({type:'clear'}),1800);
+    if(destroyed||receipt!==request)return;
+    receipt={...request,status:result?.status??result,unchanged:result?.unchanged};
+    render();
+    if(!t.review[receipt.status])insertTimer=win.setTimeout(clearReceipt,1800);
   }
   function updateCopyLabel(){
     copyLabel.textContent=awaitingRetention()?t.sync:selection&&state.status==='idle'?t.copyPart:t.copy[state.status];
@@ -948,7 +1033,7 @@ export function mountPanel(options) {
     const range=selection?{start:selection.startOffset,end:selection.endOffset}:null;
     try{await options.copy(request.text,textKind(),range);ok=true}catch{}
     if(dispatch({type:'result',request,ok})){
-      timer=win.setTimeout(()=>dispatch({type:'clear'}),2400);
+      copyTimer=win.setTimeout(()=>dispatch({type:'clear'}),2400);
     }
   }
   function cancelClose(){
@@ -1013,8 +1098,7 @@ export function mountPanel(options) {
   }
   function selectionKey(event){
     if(!event.isTrusted||!selection)return;
-    if(event.ctrlKey&&!event.altKey&&!event.shiftKey&&!event.metaKey&&
-       event.key.toLowerCase()==='c'&&!event.isComposing){
+    if(isCopyKey(event)){
       event.preventDefault();
       event.stopImmediatePropagation();
       if(!event.repeat&&state.open&&!content.hidden&&host.style.display!=='none')onCopy();
@@ -1104,7 +1188,31 @@ export function mountPanel(options) {
   win.addEventListener('scroll',onScroll,true);
   viewport?.addEventListener('resize',position);
   viewport?.addEventListener('scroll',position);
-  const observer=win.ResizeObserver&&new win.ResizeObserver(position);
+  // A floating/rearranged pane can also move without resizing any ancestor.
+  // A tight intersection boundary watches the editor itself, never a stream
+  // of conversation mutations. No frame loop runs while the pane is still.
+  const box=widthAnchor??anchor;
+  let movement;
+  function watchMovement(){
+    movement?.disconnect();
+    if(!dock||!win.IntersectionObserver||destroyed)return;
+    const r=box.getBoundingClientRect();
+    if(!r.width||!r.height)return;
+    const rootMargin=[1-Math.floor(r.top),Math.ceil(r.right)-win.innerWidth+1,
+      Math.ceil(r.bottom)-win.innerHeight+1,1-Math.floor(r.left)].map(v=>v+'px').join(' ');
+    movement=new win.IntersectionObserver(([entry],self)=>{
+      if(destroyed||self!==movement||!entry)return;
+      const next=entry.boundingClientRect;
+      if(Math.abs(r.left-next.left)<1&&Math.abs(r.top-next.top)<1)return;
+      position();
+      watchMovement();
+    },{rootMargin,threshold:1});
+    movement.observe(box);
+  }
+  const observer=win.ResizeObserver&&new win.ResizeObserver(entries=>{
+    position();
+    if(dock&&(!movement||entries?.some(entry=>entry.target===box)))watchMovement();
+  });
   const localeObserver=win.MutationObserver&&new win.MutationObserver(()=>{
     if(prefs.language==='auto')render();
   });
@@ -1137,8 +1245,10 @@ export function mountPanel(options) {
       else render();
     },
     pinned(){return pinned},
-    revokeHistory(keep=()=>false){
-      revision++;
+    revokeHistory(keep=()=>false,partial=false){
+      const view=historyView;
+      if(!partial)revision++;
+      else if(view&&page==='history')view.scroll=records.scrollTop;
       if(original?.archived&&!keep(original))original=null;
       if(pinned?.archived&&!keep(pinned))pinned=null;
       if(detail&&!keep(detail)){
@@ -1146,9 +1256,25 @@ export function mountPanel(options) {
         if(returnTo==='detail')returnTo='history';
         if(page==='detail')page='history';
       }
-      clearRecords();
+      if(!partial)clearRecords();
+      else if(view?.entries){
+        // Drop expired text immediately, including in a hidden page. Keep
+        // surviving rows visible during refresh and retain its back target.
+        const entries=view.entries.filter(({row,button})=>{
+          if(keep(row))return true;
+          button.disabled=true;
+          button.remove();
+          return false;
+        });
+        if(entries.length!==view.entries.length){
+          win.clearTimeout(midnightTimer);
+          view.entries=entries;
+          view.buttons=[...entries.map(e=>e.button),...view.nav];
+          if(entries.length)updateHistoryTimes(entries);
+        }
+      }
       refreshText();
-      if(page==='history')list();
+      if(page==='history'&&(!partial||view?.pending!==revision))list(historyView?.cursor??0,partial);
     },
     transition(next){
       if(dock&&autoOpened&&state.open&&page==='current'&&!drag&&!selection&&!pinned&&
@@ -1192,8 +1318,13 @@ export function mountPanel(options) {
       clearSelection();
       doc.removeEventListener('visibilitychange',syncWatch);
       if(watching)options.watch?.(false);
-      win.clearTimeout(timer);
+      win.clearTimeout(copyTimer);
+      win.clearTimeout(insertTimer);
+      editor?.removeEventListener?.('input',editorChanged);
+      editor?.removeEventListener?.('keyup',editorChanged);
+      receipt=armed=spaceRequest=null;
       observer?.disconnect();
+      movement?.disconnect();
       if(dock)dock.close();status?.close();
       localeObserver?.disconnect();
       win.removeEventListener('resize',position);

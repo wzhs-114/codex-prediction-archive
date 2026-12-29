@@ -954,3 +954,98 @@ test('invalidated pointer sequence cannot copy even after text is cleared and re
     assert.deepEqual(copies,['new']);
   }finally{panel.destroy()}
 });
+
+test('a cleared cache remains available in the current reader without restoring its history',async()=>{
+  const r=renderer(),scope=r.source.scope();
+  let control=r.start();
+  try{
+    await r.pump();r.click('toggle');r.click('settings');await r.pump();
+    r.click('enabled');await r.pump();r.click('clear');r.click('clear');await r.pump();
+    r.click('enabled');await r.pump();control.close();
+    control=r.start();await r.pump();r.click('toggle');
+    assert.equal(r.get('body').textContent,r.native.text);
+    r.click('copy');await tick();assert.deepEqual(r.copies,[r.native.text]);
+    r.click('history');await r.pump();
+    assert.equal(r.get('record'),undefined);
+    assert.deepEqual(r.db.execute({scope,action:'list',value:0}).rows,[]);
+  }finally{control.close();r.channel.close();r.db.close()}
+});
+
+for(const change of ['extend','expire','expire in detail','empty page'])test(
+  'retention preserves the older page while it has surviving rows: '+change,async t=>{
+  const day=86400000;
+  t.mock.timers.enable({apis:['Date','setTimeout'],now:day});
+  const r=renderer(),scope=r.source.scope();
+  r.node.queryClient.getQueryData=()=>null;
+  r.db.execute({scope,action:'days',value:1});
+  for(let i=1;i<=20;i++){
+    if(i===(change==='empty page'?11:2))t.mock.timers.tick(1000);
+    const key=String(i);
+    r.db.execute({scope:{...scope,latestTurnId:key},action:'save',value:{sourceTurnId:key,text:'item'+key}});
+  }
+  t.mock.timers.tick(day-1001);
+  const control=r.start();
+  try{
+    await r.pump();r.click('toggle');r.click('history');await r.pump();r.click('older');await r.pump();
+    assert.match(r.get('record').textContent,/item10$/);
+    r.get('records').scrollTop=37;
+    if(change==='extend'||change==='expire in detail')r.click('record');
+    if(change==='extend'){
+      r.click('settings');await r.pump();r.click('days-7');await r.pump();r.click('back');
+    }else{
+      t.mock.timers.tick(1);
+      const visible=r.get('records').children.filter(b=>b.attrs['data-action']==='record');
+      assert.equal(visible.length,change==='empty page'?0:9,'expired rows revoked before a reply');
+      await r.pump();
+    }
+    if(change==='extend'||change==='expire in detail'){
+      assert.equal(r.get('body').textContent,'item10');
+      r.click('back');await r.pump();
+    }
+    if(change==='empty page'){
+      await r.pump();
+      assert.match(r.get('record').textContent,/item20$/);
+      assert.equal(r.get('records').scrollTop,0);
+    }else{
+      assert.match(r.get('record').textContent,/item10$/);
+      assert.equal(r.get('records').scrollTop,37);
+    }
+  }finally{control.close();r.channel.close();r.db.close()}
+});
+
+for(const vanished of ['current','next'])test('a concurrently removed '+vanished+' page never exposes stale rows',async()=>{
+  const day=86400000;
+  let now=0;
+  const r=renderer(()=>now),scope=r.source.scope();
+  r.node.queryClient.getQueryData=()=>null;
+  r.db.execute({scope,action:'days',value:1});
+  function add(i){
+    const key=String(i);
+    r.db.execute({scope:{...scope,latestTurnId:key},action:'save',value:{sourceTurnId:key,text:'item'+key}});
+  }
+  for(let i=1;i<=30;i++){
+    if(i===11)now=1000;
+    add(i);
+  }
+  const control=r.start();
+  try{
+    await r.pump();r.click('toggle');r.click('history');await r.pump();r.click('older');await r.pump();
+    assert.match(r.get('record').textContent,/item20$/);
+    r.get('records').scrollTop=37;
+    if(vanished==='current'){
+      r.click('record');
+      r.db.execute({scope,action:'clear'});add(31);
+      r.click('back');await r.pump();
+      assert.ok(!r.get('record'),'confirmed deleted text remained while refreshing');
+      await r.pump();
+      assert.match(r.get('record').textContent,/item31$/);
+    }else{
+      now=day;r.click('older');await r.pump();
+      assert.match(r.get('record').textContent,/item20$/);
+      await r.pump();
+      assert.match(r.get('record').textContent,/item20$/);
+      assert.equal(r.get('records').scrollTop,37);
+      assert.ok(!r.get('older'));
+    }
+  }finally{control.close();r.channel.close();r.db.close()}
+});

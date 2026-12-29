@@ -294,7 +294,7 @@ async function checkLanguageAndTheme(page,act){
           if(action==='tray'){
             window.tray=!window.tray;
             if(window.slow)await new Promise(r=>window.finishTray=r);
-            return {tray:window.tray,issue:null};
+            return {tray:window.tray,issue:null,...window.savedFlags};
           }
           return {enabled:true,days:30,startup:window.startup,tray:window.tray};
         }});
@@ -371,6 +371,23 @@ async function checkLanguageAndTheme(page,act){
   await act('settings').click();
   assert.equal(await act('startup').innerText(),'已关闭 · 开启');
   assert.match(await settingsNote.innerText(),/Windows 已禁用预测托盘自启.*其他 Codex/);
+  await act('back').click();
+  await page.evaluate(()=>{window.slow=false;window.extraSettings={startupBlocked:true,tray:true,trayRepair:true}});
+  await act('settings').click();
+  assert.equal(await act('startup').isDisabled(),true);
+  assert.equal(await act('tray').isDisabled(),false,'can turn off a broken installed shortcut');
+  assert.match(await settingsNote.innerText(),/核对 Codex 快捷方式.*修复预测托盘/);
+  await act('tray').click();
+  assert.equal(await act('tray').isDisabled(),true,'cannot enable an incomplete installation');
+  await act('back').click();
+  await page.evaluate(()=>{window.extraSettings={startupRepair:true,startup:false,tray:false};window.savedFlags={trayDisabled:true}});
+  await act('settings').click();
+  assert.equal(await act('startup').innerText(),'需修复');
+  assert.equal(await act('tray').isDisabled(),false);
+  await act('tray').click();
+  assert.match(await settingsNote.innerText(),/Windows 已禁用预测托盘自启/);
+  assert.doesNotMatch(await settingsNote.innerText(),/下次登录 Windows 时生效/);
+  await page.evaluate(()=>{delete window.savedFlags});
   await act('back').click();
   await page.evaluate(()=>window.extraSettings={available:false,issue:'startupUpgrade'});
   await act('settings').click();

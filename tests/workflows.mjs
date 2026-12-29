@@ -108,6 +108,81 @@ export async function workflows(page,act,click,settle){
     await page.keyboard.press('Space');
     assert.deepEqual(await page.evaluate(()=>actions),['新结果']);
   });
+  const insert=act('insert');
+  const choose=async mode=>{
+    await click('settings');await click('delivery-'+mode);await click('back');
+  };
+  await check('Space held on Insert cannot submit a draft as the reply finishes',async()=>{
+    await choose('send');
+    await page.evaluate(()=>panel.transition({...options,turnId:'b',running:true,previous:msg}));
+    assert.equal(await insert.innerText(),'输入');
+    await insert.focus();await page.keyboard.down('Space');
+    await page.evaluate(()=>panel.transition({...options,turnId:'b',running:false}));
+    assert.equal(await insert.innerText(),'发送');
+    await page.keyboard.up('Space');
+    assert.deepEqual(await page.evaluate(()=>actions),[]);
+  });
+  await check('copy and native confirmation finish independently',async()=>{
+    await choose('only');
+    await page.evaluate(()=>{
+      options.insert=(text,kind,current)=>new Promise(resolve=>{
+        actions.push(text);
+        window.completeSend=()=>resolve(current()?'submitted':'unsent');
+      });
+      options.copy=()=>new Promise(resolve=>window.completeCopy=resolve);
+    });
+    await click('insert');await click('copy');
+    assert.equal(await insert.innerText(),'提交中');
+    assert.ok(await insert.isDisabled());
+    await page.evaluate(()=>completeSend());
+    assert.equal(await insert.innerText(),'已提交');
+    await page.evaluate(()=>completeCopy());
+    assert.equal(await act('copy').getAttribute('data-status'),'success');
+    assert.equal(await insert.innerText(),'已提交');
+    assert.equal(await page.evaluate(()=>actions.length),1);
+  });
+  await check('an unknown result needs review and a separate send after copying',async()=>{
+    await choose('only');
+    await page.evaluate(()=>options.insert=text=>{actions.push(text);return 'unknown'});
+    await click('insert');await click('copy');
+    await click('fold');await click('toggle');
+    assert.match(await insert.innerText(),/请核对/);
+    await insert.dblclick();
+    assert.equal(await page.evaluate(()=>actions.length),1);
+    assert.equal(await insert.innerText(),'只发预测');
+    await click('insert');
+    assert.equal(await page.evaluate(()=>actions.length),2);
+  });
+  await check('failed full send keeps one insertion until the draft changes',async()=>{
+    await choose('send');
+    await page.evaluate(()=>{
+      window.unchanged=true;
+      options.insert=text=>{actions.push(text);return {status:'inDraft',unchanged:()=>unchanged}};
+    });
+    await click('insert');await click('copy');await click('fold');await click('toggle');
+    assert.match(await insert.innerText(),/已输入未发送/);
+    await click('insert');
+    assert.equal(await page.evaluate(()=>actions.length),1);
+    assert.equal(await page.evaluate(()=>document.activeElement===options.editor),true);
+    await page.evaluate(()=>{window.unchanged=false;options.editor.dispatchEvent(new Event('input'))});
+    assert.equal(await insert.innerText(),'发送');
+    await click('insert');
+    assert.equal(await page.evaluate(()=>actions.length),2);
+  });
+  await check('a caret or IME prompt never doubles as a full send button',async()=>{
+    await choose('send');
+    for(const reason of ['caret','composing','error']){
+      await page.evaluate(reason=>{
+        options.insert=()=>{actions.push(reason);return reason};
+        panel.transition({...options,turnId:reason});
+        panel.update({text:reason,sourceTurnId:reason},true);
+      },reason);
+      await click('insert');
+      assert.equal(await insert.getAttribute('data-status'),reason);
+      assert.ok(await insert.isDisabled());
+    }
+    assert.deepEqual(await page.evaluate(()=>actions),['caret','composing','error']);
+  });
   await check('scrolling the conversation does not rescan a fixed toolbar',async()=>{
     await page.evaluate(()=>{
       const scroller=document.createElement('main');

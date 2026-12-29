@@ -11,6 +11,7 @@ using System.Windows.Forms;
 #pragma warning disable 0649
 internal sealed class TrayState {
     public bool available, installed, pending, tray, startup, official, other, unknown;
+    public bool startupBlocked, trayBlocked, startupRepair, trayRepair;
     public bool running, companion, runtimeUnknown, ownDisabled, trayDisabled;
 }
 
@@ -64,7 +65,8 @@ internal sealed class TrayMenu : ContextMenuStrip {
         }
         TrayLogin.Checked=s.tray;
         CodexLogin.Checked=s.startup;
-        TrayLogin.Enabled=CodexLogin.Enabled=s.available;
+        TrayLogin.Enabled=s.available && !s.trayBlocked && (s.tray || !s.trayRepair);
+        CodexLogin.Enabled=s.available && !s.startupBlocked && (s.startup || !s.startupRepair);
         Runtime.Text=s.runtimeUnknown ? (s.running
                 ? T("Codex running · companion status unknown","Codex 运行中 · 伴随程序状态未知")
                 : T("Codex status unknown","Codex 状态未知"))
@@ -81,10 +83,22 @@ internal sealed class TrayMenu : ContextMenuStrip {
         else if(s.unknown && s.available) info=T("Review sign-in settings in Setup","自启状态不确定 · 请在启动设置中核对");
         Startup.Text=info;
         TrayLogin.Text=T("Run tray at sign-in","登录时启动预测托盘")+
-            (s.tray && s.trayDisabled?T(" (disabled by Windows)","（已被系统禁用）"):"");
+            Hint(s.trayBlocked,s.trayRepair,s.tray && s.trayDisabled,false);
         CodexLogin.Text=T("Start Codex with predictions at sign-in","登录时启动带预测的 Codex")+
-            (s.startup && s.ownDisabled?T(" (disabled by Windows)","（已被系统禁用）"):
-             s.startup && (s.official||s.other)?T(" (conflict · skipped)","（冲突时跳过）"):"");
+            Hint(s.startupBlocked,s.startupRepair,s.startup && s.ownDisabled,s.startup && (s.official||s.other));
+    }
+    string Hint(bool blocked,bool repair,bool disabled,bool conflict) {
+        if(blocked)return T(" (shortcut occupied · review in Setup)","（快捷方式被占用，请核对）");
+        if(repair)return T(" (repair in Setup)","（需在启动设置中修复）");
+        if(disabled)return T(" (disabled by Windows)","（已被系统禁用）");
+        return conflict ? T(" (conflict · skipped)","（冲突时跳过）") : "";
+    }
+    string Saved(string action,TrayState s) {
+        if(s==null)return T("Saved. Reopen this menu to check the result.","已保存，请重新打开菜单核对状态。");
+        if((action=="tray-on" && s.trayDisabled) || (action=="codex-on" && s.ownDisabled))
+            return T("Saved. Windows still disables this entry. Enable it in Startup apps.",
+                "已保存。Windows 仍禁用了这一项，请在系统启动应用中启用。");
+        return T("Windows sign-in settings saved.","已保存登录 Windows 时的启动设置。");
     }
     internal void Run(string action) {
         if(Busy || IsDisposed) return;
@@ -110,8 +124,9 @@ internal sealed class TrayMenu : ContextMenuStrip {
                     if(action==null)return;
                     string message=action=="launch" ? (code==0
                         ? T("Codex started with predictions.","已通过预测入口启动 Codex。") : Launcher.Message(code))
-                        : code==0 ? T("Saved for the next Windows sign-in.","已保存，下次登录 Windows 时生效。")
+                        : code==0 ? Saved(action,state)
                         : code==3 ? T("Review other Codex launchers in Startup apps first.","请先到系统启动应用核对其他 Codex 自启入口。")
+                        : code==5 ? T("Review this shortcut and missing files in Setup.","请在启动设置中核对该入口及缺失文件。")
                         : T("Could not save. Review the installation in Setup.","未能保存，请在启动设置中检查安装状态。");
                     notify(message,code==0?ToolTipIcon.Info:ToolTipIcon.Warning);
                 }));
