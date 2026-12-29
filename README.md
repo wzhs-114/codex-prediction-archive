@@ -4,11 +4,17 @@
 
 **Keep typing while Codex replies.** When you type early, the suggestion in the editor can disappear. This companion shows the [prediction Codex already generated](https://help.openai.com/en/articles/20001601-composer-predictions) above your draft. Read it, copy it, or keep writing. You decide what to send.
 
-**[Download v0.5.2 for Windows x64](https://github.com/wzhs-114/codex-prediction-archive/releases/download/v0.5.2/Codex-Prediction-Archive-v0.5.2-windows-x64.zip)** · Copy a phrase, insert at the cursor or send just the prediction. Your draft stays in view.
+**[Download v0.5.3 for Windows x64](https://github.com/wzhs-114/codex-prediction-archive/releases/download/v0.5.3/Codex-Prediction-Archive-v0.5.3-windows-x64.zip)** · Copy a phrase, insert at the cursor or send just the prediction. Your draft stays in view.
 
 ![Keep typing as a prediction arrives, copy a phrase, insert and undo, then send a saved prediction without losing the draft](docs/demo-en.gif)
 
 *Offline demo with the real panel and sample text. Copying and sending are simulated.*
+
+### What changed in v0.5.3
+
+- **Sending** keeps track of pending requests while you copy. If insertion succeeds but sending fails, return to the draft without inserting the prediction twice. Holding Space across the end of a reply no longer turns an insert into a send.
+- **History** saves predictions more reliably when you switch chats quickly. Clearing a chat now prevents its last saved prediction from returning when Codex replays the same cached result.
+- **The panel** follows the editor as the sidebar moves. **Windows Setup** keeps your shortcut choices when you retry an upgrade and can restore missing files from the original build.
 
 ## Try it on Windows
 
@@ -33,7 +39,7 @@ Click the copy icon for the whole prediction, or drag to select a phrase and pre
 
 Only choose a send option if you want a click to start a real turn. Review the full prediction first. Selecting text affects copying only. If delivery is uncertain, check the conversation before trying again.
 
-In development builds, **Edit draft** returns you to text already inserted. **Re-enable** only resets the button after an uncertain submission. Neither action sends a message.
+**Edit draft** returns you to text already inserted. **Re-enable** resets the button after an uncertain submission. Neither action sends a message.
 
 After a full quit, use this launcher for the panel or the official Start menu entry for the regular app.
 
@@ -82,7 +88,7 @@ Hiding the panel keeps your recording preference unchanged. Under **Settings →
 
 The launcher stores the first saved prediction per turn, its timestamp, settings and hashed account, user, host, chat and turn identifiers in `%LOCALAPPDATA%\CodexPredictionArchive\prediction-archive.sqlite`. Keep this database and its sidecar files private. The companion does not save drafts, credentials or chat transcripts. Codex maintains its own cache.
 
-In development builds, clearing or expiring the latest saved prediction leaves a hashed marker for that account and chat. This keeps the same cached result from reappearing in history. The marker contains no text or timestamp and is removed when a new prediction is saved in that chat.
+When you clear the latest saved prediction or it expires, a hashed marker for that account and chat keeps the same cached result from reappearing in history. The marker contains no text or timestamp. Saving a new prediction in that chat removes it. Versions before v0.5.3 ignore this marker.
 
 </details>
 
@@ -100,11 +106,17 @@ Community link · [LINUX DO](https://linux.do/)
 
 **趁 Codex 还在回答，先把下一句话写下来。** 提前打字时，输入框里的灰字可能会消失。只要 Codex 已经生成了可读取的[自动预测](https://help.openai.com/en/articles/20001601-composer-predictions)，你就能在草稿上方展开它。想看就看，想复制就复制，不用先删掉自己写的半句话。
 
-**[下载 v0.5.2 Windows x64 完整版](https://github.com/wzhs-114/codex-prediction-archive/releases/download/v0.5.2/Codex-Prediction-Archive-v0.5.2-windows-x64.zip)** · 边打字边看预测，可以拖选复制、在光标处插入，也可以只发预测、保留草稿。
+**[下载 v0.5.3 Windows x64 完整版](https://github.com/wzhs-114/codex-prediction-archive/releases/download/v0.5.3/Codex-Prediction-Archive-v0.5.3-windows-x64.zip)** · 边打字边看预测，可以拖选复制、在光标处插入，也可以只发预测、保留草稿。
 
 ![打字时查看新预测，拖选复制、插入撤销，再从历史中只发一条预测，保留原稿](docs/demo-zh.gif)
 
 *真实面板的离线演示，使用示例对话，复制和发送均为模拟。*
+
+### v0.5.3 更新内容
+
+- **发送**过程中点复制，仍能看到发送进度。预测已插入但发送失败时，可以直接回到草稿，不会重复插入。按住空格跨过回复结束时，松手不会触发发送。
+- **历史记录**在快速切换对话时更少漏记。清空后，即使 Codex 再次提供同一回合的相同缓存，最后一条已删除的预测也不会重新入库。
+- **面板**在侧栏开合时保持与输入框对齐。**Windows 设置程序**在升级重试时保留快捷方式选择，还能用原安装包补齐缺失文件。
 
 ### 第一次使用
 
@@ -129,7 +141,7 @@ Community link · [LINUX DO](https://linux.do/)
 
 选区只影响复制。点击发送前请核对完整内容，这会发起真实请求。如果显示「请核对」，先检查对话再决定是否重试。
 
-开发版中，点「回到草稿」会回到已插入预测的输入框，点「点此恢复」只恢复按钮。两者都不会发送消息。
+点「回到草稿」会回到已插入预测的输入框。「点此恢复」只恢复按钮。两者都不会发送消息。
 
 完全退出后，想用预测面板就从这个入口启动，想用原版就从开始菜单打开官方应用。
 
@@ -178,7 +190,7 @@ Windows 完整版包含以下三个程序。v0.4.0 之前的版本仅支持便�
 
 启动器使用 `%LOCALAPPDATA%\CodexPredictionArchive\prediction-archive.sqlite`。数据库保存每轮首次收录的预测、时间、设置，以及经过哈希处理的账号、用户、宿主、对话和回合标识。请勿分享数据库及其附属文件。工具不保存草稿、凭据或完整聊天记录。Codex 自身的缓存单独管理。
 
-开发版清空或到期删除最新记录时，会为这个账号下的这条对话留一份哈希标记，避免同一回合的相同缓存重新写回历史。标记不含原文和时间，在这条对话下次成功保存新预测时移除。
+清空或到期删除最新记录时，会为这个账号下的这条对话留一份哈希标记，避免同一回合的相同缓存重新写回历史。标记不含原文和时间，在这条对话下次成功保存新预测时移除。v0.5.3 之前的版本会忽略这份标记。
 
 </details>
 
